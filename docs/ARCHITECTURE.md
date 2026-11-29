@@ -2,7 +2,7 @@
 
 How the parts of Feedbox connect, written from the code at commit `1a13023` (tag `f5`, task A1).
 
-Every statement names the file it comes from, so it can be checked line by line. Line numbers refer to `1a13023`, except in the parts updated by task O2 (the Owner mark for everyone), task F6 (the owner tools and the changelog editor) and task CT1 (contact the owner), which name files and functions instead, or the lines of their own migration. Four short names are used throughout:
+Every statement names the file it comes from, so it can be checked line by line. Line numbers refer to `1a13023`, except in the parts updated by task O2 (the Owner mark for everyone), task F6 (the owner tools and the changelog editor), task CT1 (contact the owner) and task LU1 (live updates for owners), which name files and functions instead, or the lines of their own migration. Four short names are used throughout:
 
 - **the migration** means `supabase/migrations/20261113000000_feedbox_v1.sql`, the Feedbox v1 migration;
 - **the O2 migration** means `supabase/migrations/20261118000000_board_owner_ids.sql` (task O2, decision F5-D1);
@@ -28,7 +28,7 @@ If this file and the code disagree, the code is right and this file has a fault.
 
 - **What it gets:** the HTML that the app's server renders, and the app's JavaScript bundle.
 - **No Supabase client:** the browser talks only to the app; it never calls Supabase itself.
-  - No component imports a Supabase client. The files that use Supabase are all server code: `app/**/page.tsx`, `app/**/actions.ts`, `app/auth/sign-out/route.ts`, `proxy.ts`, data.ts and, since task CT1, `lib/messages/data.ts`. `app/ideas/new/PostIdeaForm.tsx:14` and `components/Header.tsx:5` import only TypeScript types from data.ts, and types are removed at build time.
+  - No component imports a Supabase client. The files that use Supabase are all server code: `app/**/page.tsx`, `app/**/actions.ts`, `app/auth/sign-out/route.ts`, `proxy.ts`, data.ts, since task CT1 `lib/messages/data.ts`, and since task LU1 `app/api/changes/route.ts` and `lib/live/data.ts`. `app/ideas/new/PostIdeaForm.tsx:14` and `components/Header.tsx:5` import only TypeScript types from data.ts, and types are removed at build time.
   - The browser client `lib/supabase/browser.ts` was deleted in task F5b.
   - A build of this code (A1, 2026-11-18) has no Supabase address, no key and no Supabase client in `.next/static/`, the files sent to the browser.
 - **Browser code that does work** (the `"use client"` files):
@@ -38,6 +38,7 @@ If this file and the code disagree, the code is right and this file has a fault.
   - The forms: `app/ideas/new/PostIdeaForm.tsx`, `app/ideas/[id]/CommentForm.tsx`, `app/sign-in/SignInForm.tsx`, `app/auth/confirm/ConfirmForm.tsx`, `app/welcome/WelcomeForm.tsx`, and since task CT1 `app/contact/ContactForm.tsx` and `app/messages/MarkButton.tsx`.
   - The header and footer, which know the current page: `components/Header.tsx`, `components/Footer.tsx`.
   - Dates: `components/LocalDate.tsx`.
+  - Live updates for owners (task LU1): `components/LiveUpdates.tsx`, with its timing in `lib/live/poller.ts`. It asks the app's own `GET /api/changes`, never Supabase (3.12).
 - **What it keeps:** only the session cookies that the server sets (see 3.7).
 
 ### 1.2 The Next.js app (on Vercel)
@@ -48,9 +49,9 @@ Next.js 16, App Router (`package.json`). It has five kinds of server code:
 |---|---|---|
 | Pages (server components) | `app/page.tsx` (the board), `app/ideas/[id]/page.tsx`, `app/ideas/new/page.tsx`, `app/changelog/page.tsx`, `app/changelog/new/page.tsx`, `app/contact/page.tsx` and `app/messages/page.tsx` (task CT1), `app/sign-in/page.tsx`, `app/auth/confirm/page.tsx`, `app/welcome/page.tsx`, `app/not-found.tsx`, `app/layout.tsx` | Read from Supabase on the server and render HTML |
 | Server actions (`"use server"`) | `app/ideas/new/actions.ts` (`postIdea`, `findSimilar`), `app/ideas/[id]/actions.ts` (`addComment`), `app/ideas/[id]/owner-actions.ts` (`changeStatus`, `mergeInto`, `setIdeaHidden`, `setCommentHidden`; task F6; `undoMerge`, task F6a), `app/changelog/new/actions.ts` (`publishEntry`; task F6), `app/contact/actions.ts` (`sendToOwner`; task CT1), `app/messages/actions.ts` (`markMessage`; task CT1), `components/vote-action.ts` (`vote`), `app/sign-in/actions.ts` (`sendLink`), `app/auth/confirm/actions.ts` (`finishSignIn`), `app/welcome/actions.ts` (`saveDisplayName`) | Called by the browser's forms and buttons; they run on the server and call Supabase |
-| Route handler | `app/auth/sign-out/route.ts` | `POST` signs out; `GET` answers 405 |
+| Route handlers | `app/auth/sign-out/route.ts`; `app/api/changes/route.ts` (task LU1) | Sign-out: `POST` signs out, `GET` answers 405. Changes: `GET` answers an owner of the board with the board's change marker, anyone else with a refusal in words (3.12) |
 | Proxy (Next.js 16's name for middleware) | `proxy.ts` | Runs before every page request: refreshes the session cookies and sends a person without a display name to /welcome |
-| Server-side Supabase access | `lib/supabase/server.ts` (the client), data.ts (all reads, and the vote write), `lib/messages/data.ts` (the messages part, task CT1), `lib/supabase/env.ts` (settings), `lib/supabase/site.ts` (the site's own address) | The only way the app reaches Supabase |
+| Server-side Supabase access | `lib/supabase/server.ts` (the client), data.ts (all reads, and the vote write), `lib/messages/data.ts` (the messages part, task CT1), `lib/live/data.ts` (the rows of the change marker, task LU1), `lib/supabase/env.ts` (settings), `lib/supabase/site.ts` (the site's own address) | The only way the app reaches Supabase |
 
 **The core library:** `lib/feedbox/` is pure TypeScript with no Supabase or Next.js imports (CLAUDE.md, Layout). It holds the rules the screens share: permissions, validation, sorting, tab counts, the vote button's states, date formats and the changelog grouping. Its unit tests sit beside the code (`lib/feedbox/*.test.ts`). The messages part keeps its own rules and words the same way, in `lib/messages/core.ts` (section 8).
 
@@ -149,7 +150,7 @@ flowchart LR
   end
   subgraph Vercel["Vercel (Preview per branch, Production from main)"]
     P["proxy.ts<br/>(every page request)"]
-    S["Pages, server actions,<br/>/auth/sign-out route"]
+    S["Pages, server actions,<br/>/auth/sign-out and /api/changes routes"]
   end
   subgraph Supabase["Supabase project<br/>(feedbox-preview or feedbox-prod)"]
     A["Supabase Auth"]
@@ -160,7 +161,7 @@ flowchart LR
     G["Repository adriatic/triad-feedbox"]
     C["GitHub Actions CI<br/>(local Supabase in Docker)"]
   end
-  B -- "page requests, form posts,<br/>server-action calls" --> P
+  B -- "page requests, form posts,<br/>server-action calls;<br/>owner's visible tab: GET /api/changes every 5 s" --> P
   P --> S
   P -- "refresh session,<br/>read display name" --> A
   P --> D
@@ -175,9 +176,9 @@ flowchart LR
 
 **The same picture in words:**
 
-1. The browser talks only to the app on Vercel: page requests, form posts and server-action calls. It never talks to Supabase.
+1. The browser talks only to the app on Vercel: page requests, form posts and server-action calls, and, since task LU1, an owner's visible board or Messages tab asking `GET /api/changes` every 5 seconds. It never talks to Supabase.
 2. On every page request, `proxy.ts` runs first. It asks Supabase Auth who the person is, which also refreshes the session, and for a signed-in person it reads the display name from Postgres.
-3. The pages, server actions and the sign-out route talk to Supabase:
+3. The pages, server actions and the two routes talk to Supabase:
    - to Postgres, with the publishable key and the person's session, so row-level security decides what each person may read and write;
    - to Supabase Auth, to send a link, redeem it, check who is signed in, and sign out.
 4. Supabase Auth sends the sign-in email through Resend. The person opens the link from the inbox, and it leads back to the app's `/auth/confirm`.
@@ -386,6 +387,21 @@ Decided by Nik on 2026-11-19 at 11:42 AM: a message is stored in the database an
 6. **`/messages`** (`app/messages/page.tsx`) is for the board's owners only; anyone else, visitors included, is sent to the board. It lists `board_messages` newest first: the date (`LocalDate`, in the viewer's time zone), the sender's name and email (a `mailto:` link, so the owner answers from their own email), the text, the mark **New** while unread, and **Mark as read** or **Mark as unread** (`app/messages/MarkButton.tsx` → `markMessage` → `set_message_read`). With no messages it says "No messages yet."
 7. **Guarded by:** `supabase/tests/13_messages.sql` (who may send, who may read, the email for owners only, read and unread, the length rules, the rate limit, removal of a person), `supabase/tests/01_structure.sql`, `scripts/test-sql-checks.sh` (sections G3 and N: the pasted scripts on both projects), `e2e/messages.spec.ts` (the visitor's view, sending with the counter and the errors in words and the limit, the owner reading with the name and email, read and unread, the header count, the phone header) and `e2e/screens.spec.ts` (the footer link, and no link to the page you are on).
 
+### 3.12 Live updates for owners (task LU1)
+
+Decided by Nik on 2026-11-28 at 5:23 PM: while an owner's page is open and visible, it asks the Feedbox server for changes every 5 seconds. The browser still never talks to the database. No Supabase Realtime, and no new key, secret or account.
+
+1. **Where:** on the board (`/`) and on Messages (`/messages`), for owners only. `components/Header.tsx` mounts `LiveUpdates` when the viewer's role is `owner` and the path is in `LIVE_PATHS` (`lib/live/words.ts`). The header count "Messages (n)" is part of the board page, so it follows too. Members' and visitors' pages do not ask (`e2e/live.spec.ts`, "members and visitors do not ask for changes").
+2. **The route:** `GET /api/changes` (`app/api/changes/route.ts`) reads the board with `getBoard`, the viewer with `getViewer` (Supabase Auth's `getUser`, then `is_board_owner`), and refuses in words: 401 for a visitor, 403 for a signed-in person who is not an owner, 404 without a board (`CHANGES_REFUSALS`). For an owner it answers `{"marker": "<64 hexadecimal characters>"}` with `Cache-Control: no-store`, and no content. It only reads, so it never counts against the posting rate limits (rule 7 counts inserted rows).
+3. **The marker** (`lib/live/marker.ts`, `lib/live/data.ts`): the sha256 of one line per row an owner may read on the board: every idea (id, status, vote count, comment count, merged into, hidden, `updated_at`), every comment on the board's ideas (id, idea, hidden) and every message to the board (id, read). The rows are read with the owner's own session, so RLS decides, in pages of 1000 ordered by id (the Data API returns at most 1000 rows per request).
+   - **Why removals change it:** it is a fingerprint of the whole set of rows, not a "latest change" time. A removed comment, message or idea takes its line out. A vote added or taken back changes the idea's `vote_count`, which the trigger `votes_after_change` keeps in step on every insert and delete (migration lines 380-398); `remove_my_vote` deletes the row, so the trigger runs. Hiding a comment changes its line and the idea's `comment_count`; a merge changes `merged_into_id`, the moved comments' idea and the counts; marking a message read changes its line.
+   - **What it does not see:** an owner may not read other people's votes (policy `votes_read_own`), so one person's vote taken back and another person's vote added on the same idea within one 5-second interval leave the count, and so the marker and the page, as they were.
+   - **No database change:** every column it reads was already readable by owners.
+4. **The timing** (`lib/live/poller.ts`, tested in `lib/live/poller.test.ts`): ask at once, then 5 seconds after each answer (never two requests at once). The first answer is only remembered; a different later answer calls `router.refresh()`. No requests while `document.visibilityState` is `hidden`; when the tab is shown again, ask at once. A failed request is quiet; after 3 in a row the line "Live updates are paused. They start again on their own when Feedbox can be reached." shows under the header, and goes at the next answer.
+5. **The refresh:** `router.refresh()` renders the page and the layout again on the server and merges the result into the page, so React keeps what is typed in a box (the search box's own state) and the scroll position. The vote buttons take the new counts from the server (`useVote`, task LU1), unless a click of the owner's own is on its way.
+6. **Cost:** each request is one call to Supabase Auth in `proxy.ts`, one in `getViewer`, the reads of the board, the profile and `is_board_owner`, and the three paged reads above, for each owner's visible tab every 5 seconds.
+7. **Guarded by:** `lib/live/poller.test.ts` (visible, hidden, visible again, failures, never two at once), `lib/live/marker.test.ts` (added, changed and removed ideas, votes, comments and messages), `lib/live/data.test.ts` (paging) and `e2e/live.spec.ts` (two browser sessions: a member's vote, idea, vote taken back, comment and message show on the owner's open board, Messages page and header count within 10 seconds without a reload, keeping the search text and the scroll position; a hidden tab asks nothing and asks at once when shown; one quiet line after failures; a visitor and a member are refused).
+
 ## 4. Keys: which key is used where
 
 | Key | Where it is used | Where it lives |
@@ -408,7 +424,7 @@ Each rule names the test or check that guards it.
 
 | # | Never… | Guarded by |
 |---|---|---|
-| 1 | The browser never calls Supabase itself; every read and write goes through the app's server | `e2e/fixtures.ts` (since task F6; before, only `e2e/screens.spec.ts`): every test in `auth.spec.ts`, `owner.spec.ts`, `screens.spec.ts` and, since task CT1, `messages.spec.ts` aborts and records any browser request to the local Supabase API, and fails if there was one (task F5b). `lib/supabase/env.test.ts` checks that only `env.ts` reads the Supabase settings |
+| 1 | The browser never calls Supabase itself; every read and write goes through the app's server | `e2e/fixtures.ts` (since task F6; before, only `e2e/screens.spec.ts`): every test in `auth.spec.ts`, `owner.spec.ts`, `screens.spec.ts`, since task CT1 `messages.spec.ts`, and since task LU1 `live.spec.ts` (which also shows that the owner's live updates go only to `/api/changes`) aborts and records any browser request to the local Supabase API, and fails if there was one (task F5b). `lib/supabase/env.test.ts` checks that only `env.ts` reads the Supabase settings |
 | 2 | No secret key in the app, on the Mac or in a commit | CLAUDE.md, "Three rules" 1 and 3; `.gitignore` excludes every `.env*`; `e2e/local-supabase.ts:26-28` refuses any Supabase address but 127.0.0.1 |
 | 3 | A table never goes without row-level security, and anon and authenticated never get more than the listed grants | `supabase/tests/01_structure.sql`: RLS on every table, exact table and column privileges, and `search_path=''` on every security definer function |
 | 4 | Never more than one vote per person per idea | The primary key on `votes` (migration lines 98-103); `supabase/tests/04_votes.sql` (a second vote fails with 23505; nobody votes as someone else); `e2e/screens.spec.ts:288` (a double click, a reload and a second insert through the API give one vote) |
@@ -430,6 +446,7 @@ Each rule names the test or check that guards it.
 | 20 | A wrong merge never needs SQL to repair: an owner undoes it from the app, and nobody, not even an owner, reads who voted from the merge log | `undo_merge` (F6a migration); RLS on `idea_merges` (owners read) and `idea_merge_votes` (nobody); `supabase/tests/12_merge_undo.sql`; `supabase/checks/<project>-merge-undo.sql` rows 4-6; `e2e/owner.spec.ts` (task F6a) |
 | 21 | A vote, unvote or comment is never lost or counted twice because a merge or an undo of its idea runs at the same moment: it waits, then either goes through where it was made or is refused in words that say where to go; two owners never deadlock | Trigger `refuse_merged_idea` and `remove_my_vote` lock the idea first; `merge_ideas` and `undo_merge` lock every idea they change in one statement in id order (F6a migration, task F6b); `scripts/test-races.sh` (two sessions at the same time, cases a1-d7; CI job `db`); `supabase/tests/04_votes.sql`, `05_comments.sql`; `supabase/checks/<project>-merge-undo.sql` row 7 |
 | 22 | A message is read only by the owners of its board, and a person's email address is shown only to the owners of a board that person sent a message to, only with those messages; nothing is sent by email (task CT1) | RLS on `messages` (CT1 migration lines 211-223); `board_messages` checks `is_board_owner` and is the only function that reads `auth.users` for the app (`tests/sql-files.test.ts`); `supabase/tests/13_messages.sql`; `supabase/checks/<project>-messages.sql` rows 3-6; `e2e/messages.spec.ts` |
+| 23 | Nobody but an owner of the board gets its change marker, the marker never carries content, and live updates never use Supabase Realtime or ask Supabase from the browser (task LU1) | `app/api/changes/route.ts` (401 or 403 in words); `lib/live/marker.ts` (a sha256 only); `package.json` (`e2e:supabase` leaves out the realtime service); `e2e/live.spec.ts` (refusals, only the key `marker`) and `e2e/fixtures.ts` |
 
 ## 6. Where settings live
 
@@ -450,6 +467,8 @@ Each rule names the test or check that guards it.
 **Built in task F6b:** merges and undos while other people vote, unvote and comment, and two owners at the same moment (3.5, 3.6, 3.10 "At the same moment", rule 21). Asked by Nik, TRIAD chat, 2026-11-18 6:19 PM. Decision **F1-D8** ("no undo in v1") is replaced: Nik, TRIAD chat, 2026-11-18 5:54-6:06 PM, after running F6 on the Preview: an owner can undo any merge from the app, and a wrong merge never needs SQL.
 
 **Built in task CT1:** Contact the owner and Messages (1.3, 3.11, rule 22, section 8). Decided by Nik on 2026-11-19 at 11:42 AM; choices (a) only signed-in people send, and (b) the owner sees the sender's name and sign-in email, made by Claude.ai.
+
+**Built in task LU1:** live updates for owners on the board, Messages and the header count (1.1, 1.2, 2, 3.12, rule 23). Decided by Nik on 2026-11-28 at 5:23 PM: the page asks the Feedbox server every 5 seconds while it is open and visible; no Supabase Realtime. No database change.
 
 **Not built in version 1 (F1, section 11):** CAPTCHA, many boards per deployment, and editing or unpublishing a changelog entry in the app (the database allows both for owners; no screen offers them). The check of the hosted Preview is task P1.
 

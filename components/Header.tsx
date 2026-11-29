@@ -2,8 +2,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { boardInitial, viewerStateLabel } from "@/lib/feedbox";
+import { LIVE_PATHS } from "@/lib/live/words";
 import { inboxLabel } from "@/lib/messages/core";
 import type { Board, ViewerInfo } from "@/lib/supabase/data";
+import { LiveUpdates } from "./LiveUpdates";
 import { SignInLink } from "./SignInLink";
 
 /**
@@ -18,6 +20,11 @@ import { SignInLink } from "./SignInLink";
  *
  * Task CT1: an owner has "Messages", with the number of unread messages when
  * there are any ("Messages (2)"), except on /messages itself.
+ *
+ * Task LU1: on the board and on Messages, an owner's tab asks for the board's
+ * change marker every 5 seconds while it is visible (LiveUpdates), so new
+ * ideas, votes, comments and messages, and this count, show without a reload.
+ * Members and visitors are not affected.
  */
 export function Header({ board, viewer, unreadMessages = 0 }: { board: Board | null; viewer: ViewerInfo; unreadMessages?: number }) {
   const path = usePathname();
@@ -72,6 +79,7 @@ export function Header({ board, viewer, unreadMessages = 0 }: { board: Board | n
           </form>
         )}
       </div>
+      {viewer.role === "owner" && LIVE_PATHS.includes(path) && <LiveUpdates />}
     </header>
   );
 }
