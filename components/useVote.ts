@@ -10,10 +10,20 @@ import { vote } from "./vote-action";
  * count and the person's own vote back after each change. A second vote by
  * the same person is refused by the primary key on votes (and ignored), so a
  * double click or a second tab never counts twice.
+ *
+ * Task LU1: when the page is refreshed by live updates, `initial` brings the
+ * count from the server. The button takes it, unless a click of this person's
+ * is on its way (that answer brings the database's count anyway).
  */
 export function useVote(ideaId: number, initial: VoteState) {
   const [button, dispatch] = useReducer(voteReducer, initial, initialVoteButton);
   const [error, setError] = useState<string | null>(null);
+  // A new count from the server (a refresh): adjust during render, React's pattern for state that follows props.
+  const [seen, setSeen] = useState(initial);
+  if (seen.count !== initial.count || seen.voted !== initial.voted) {
+    setSeen(initial);
+    if (!button.pending) dispatch({ type: "confirmed", state: initial });
+  }
   // A second click before React has drawn the first one (a double click) is ignored here.
   const inFlight = useRef(false);
 

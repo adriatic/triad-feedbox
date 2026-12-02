@@ -1144,3 +1144,17 @@ textarea {
     padding: 14px 16px;
   }
 }
+
+/* Live updates paused (task LU1): one quiet line under the owner's header. */
+.live-paused {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 0 24px 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+@media (max-width: 639px) {
+  .live-paused {
+    padding: 0 16px 10px;
+  }
+}
