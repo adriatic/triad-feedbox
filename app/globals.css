@@ -367,6 +367,8 @@ textarea {
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+  /* A vote sent before the page has started comes back to #idea-<id> (task MW1c). */
+  scroll-margin-top: 24px;
 }
 .vote-wrap .alert {
   max-width: 220px;

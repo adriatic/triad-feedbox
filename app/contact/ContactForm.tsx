@@ -1,21 +1,49 @@
 "use client";
 import { useActionState, useState } from "react";
 import { MESSAGE_MAX, MESSAGE_WORDS, messageCounter, messageLength } from "@/lib/messages/core";
+import { ANSWER_TIME_LIMIT_MS } from "@/lib/feedbox";
 import { sendToOwner, type ContactState } from "./actions";
 
-/** The message box on /contact, for a signed-in person (task CT1). */
+/**
+ * The message box on /contact, for a signed-in person (task CT1).
+ *
+ * Task MW1c: a message with no answer within the time limit (about 10 s)
+ * says so in words, keeps the text in the box and makes Send usable again.
+ * If the answer comes later, it still shows (the box empties on "sent").
+ */
 export function ContactForm() {
   const [state, action, pending] = useActionState<ContactState, FormData>(sendToOwner, { status: "idle" });
+  // Each Send after the page has started is numbered; `lateFor` is the Send whose time limit has passed.
+  const [attempt, setAttempt] = useState(0);
+  const [lateFor, setLateFor] = useState(-1);
+  const late = pending && lateFor === attempt;
+  function started() {
+    const n = attempt + 1;
+    setAttempt(n);
+    setTimeout(() => setLateFor(n), ANSWER_TIME_LIMIT_MS);
+  }
   // After sending, the form is drawn again (key), so the box is empty.
   const key = state.status === "sent" ? `sent-${state.at}` : "form";
-  return <MessageBox key={key} state={state} action={action} pending={pending} />;
+  return <MessageBox key={key} state={state} action={action} pending={pending && !late} late={late} onSend={started} />;
 }
 
-function MessageBox({ state, action, pending }: { state: ContactState; action: (form: FormData) => void; pending: boolean }) {
+function MessageBox({
+  state,
+  action,
+  pending,
+  late,
+  onSend,
+}: {
+  state: ContactState;
+  action: (form: FormData) => void;
+  pending: boolean;
+  late: boolean;
+  onSend: () => void;
+}) {
   const [text, setText] = useState(state.status === "error" ? state.body : "");
   const over = messageLength(text) > MESSAGE_MAX;
   return (
-    <form action={action} className="card contact-form">
+    <form action={action} onSubmit={onSend} className="card contact-form">
       <label htmlFor="message-body" className="label">
         {MESSAGE_WORDS.label}
       </label>
@@ -33,15 +61,21 @@ function MessageBox({ state, action, pending }: { state: ContactState; action: (
       <span id="message-counter" className={over ? "hint counter counter-over" : "hint counter"} aria-live="polite" data-testid="message-counter">
         {messageCounter(text)}
       </span>
-      {state.status === "sent" && (
+      {state.status === "sent" && !late && (
         <p className="notice" role="status">
           {MESSAGE_WORDS.sent}
         </p>
       )}
-      {state.status === "error" && (
+      {late ? (
         <p className="alert" role="alert">
-          {state.message}
+          {MESSAGE_WORDS.notSent}
         </p>
+      ) : (
+        state.status === "error" && (
+          <p className="alert" role="alert">
+            {state.message}
+          </p>
+        )
       )}
       <p id="message-shown" className="muted contact-shown">
         {MESSAGE_WORDS.shownToOwner}

@@ -46,6 +46,9 @@ export function voteReducer(button: VoteButton, event: VoteEvent): VoteButton {
   }
 }
 
+/** Under the vote button when the server has not answered within the time limit (task MW1c). */
+export const VOTE_NOT_REACHED = "Your vote has not reached Feedbox yet. Check the connection and try again.";
+
 /** Accessible label for the vote button, as in the design ("Vote, 214 votes"). */
 export function voteButtonLabel(state: VoteState): string {
   const votes = `${state.count} ${state.count === 1 ? "vote" : "votes"}`;
