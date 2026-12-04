@@ -91,7 +91,7 @@ Each hosted project has two parts the app uses: Postgres and Supabase Auth.
   - changelog lines must name a Shipped idea of the same board (5g);
   - since F6b, `votes_refuse_merged` and `comments_refuse_merged` (function `private.refuse_merged_idea`, F6a migration lines 78-113): before a vote or a comment is written, they lock the idea's row (key share), so they wait for a merge or an undo of that idea in progress, and then read the idea as it is now. On an idea that was just merged they refuse in words, naming the idea it went into ("This idea was just merged into “<target>”. Vote there." or "… Post your comment there."), with the detail `merged:<id>`. This rule moved here from the policies `votes_insert_own` and `comments_insert_own` (F6a migration lines 117-128), because a policy sees the database as it was when the request started, not after a merge it waited for (section 5, rule 21).
 - **Helpers in the schema `private`**, which the API does not expose (lines 24-26, 755): `recent_count` (the only one `authenticated` may execute; the rate-limit trigger needs it) and the trigger functions.
-- **Project marker:** each project also has a row in `triad.project` that names it (CLAUDE.md, "SQL is code"; `supabase/marker/*.sql`). Only the check scripts and changing scripts read it; the app never does.
+- **Project marker:** each project also has a row in `triad.project` that names it (CLAUDE.md, "SQL scripts in this project"; `supabase/marker/*.sql`). Only the check scripts and changing scripts read it; the app never does.
 
 **Supabase Auth.**
 
@@ -120,14 +120,14 @@ Source: docs/dashboard-settings.md, "Vercel". The values themselves live only in
 
 ### 1.6 GitHub
 
-- **Repository:** `adriatic/triad-feedbox`. Work happens on one branch per task, with one pull request into `main`. Merges happen only in a merge task (CLAUDE.md, "Branches, pull requests and merging").
+- **Repository:** `adriatic/triad-feedbox`. Work happens on one branch per task, with one pull request into `main`. Merges happen only in a merge task (TRIAD.md, "Branches, pull requests and merging").
 - **CI:** the workflow `.github/workflows/ci.yml` runs on every push and every pull request. Its five jobs:
   - `lint`, `typecheck` and `unit`;
   - `db`: a local Supabase database in Docker on the runner; pgTAP tests in `supabase/tests/`, then `npm run test:checks`;
   - `e2e`: the local Supabase stack in Docker, the app built and started on `127.0.0.1:3000`, then Playwright.
-- **Required checks:** `main` requires those five plus Vercel's own status, `Vercel` (CLAUDE.md, item 2 of the branch rules; `scripts/triad-ready.sh` checks this).
+- **Required checks:** `main` requires those five plus Vercel's own status, `Vercel` (CLAUDE.md, "The ruleset on `main`"; `scripts/triad-ready.sh` checks this).
 - **CI uses no hosted project and no secret:** `ci.yml` has no `secrets.` line (see 4).
-- **Reports:** the branch `cc-reports` holds the task reports. It is never merged into `main` (CLAUDE.md, "Reports").
+- **Reports:** the branch `cc-reports` holds the task reports. It is never merged into `main` (TRIAD.md, "Reports").
 
 ### 1.7 The local setup (Nik's Mac and the CI runner)
 
@@ -439,7 +439,7 @@ Each rule names the test or check that guards it.
 | 13 | No link leads to the page you are on: header, footer, the current tab, the ticked sort order | `e2e/screens.spec.ts:145` (header, task F5c) and `:172` (footer, tabs, sort menu, and every visitor page checked for links to its own address, task F5d; `/contact` since task CT1); `e2e/messages.spec.ts` (`/contact` signed in, and `/messages` for an owner, task CT1) |
 | 14 | A profile never holds an email address, and a display name never contains "@"; no table has an email column | `profiles` has no email column; check `profiles_display_name_check` (migration lines 53-59); `supabase/tests/01_structure.sql`; `e2e/auth.spec.ts:68` |
 | 15 | A migration is never edited after it ran on feedbox-preview | `tests/sql-files.test.ts:68-74` pins the file's sha256 |
-| 16 | The tests never touch a hosted project | `e2e/local-supabase.ts:26-28`; `ci.yml` (no secrets; local Supabase only); CLAUDE.md, "Three rules" 2 |
+| 16 | The tests never touch a hosted project | `e2e/local-supabase.ts:26-28`; `ci.yml` (no secrets; local Supabase only); TRIAD.md, "Hosted databases"; CLAUDE.md, "Three rules" 2 |
 | 17 | Only an owner of the board changes a status, merges or undoes a merge, hides or unhides, or publishes the changelog, and only through the owner functions | The functions check `is_board_owner` (migration section 6; `undo_merge` in the F6a migration); no grant lets anyone write `status`, `merged_into_id`, `hidden_at` or `published_at` (rule 5), or either merge log table; the app calls them only from server actions; `supabase/tests/06_owner_functions.sql`, `07_merge.sql`, `08_changelog.sql`, `12_merge_undo.sql`; `e2e/owner.spec.ts` |
 | 18 | Visitors and members never see the Owner tools, hidden ideas or comments, or the changelog editor | RLS (migration lines 836-838, 866-874, 888-890); the pages render the tools only for owners; `e2e/owner.spec.ts` (task F6) |
 | 19 | A person becomes an owner, or is removed, only by a reviewed script, never from the app | No insert policy on `board_owners`; `supabase/production/owner-nik.sql`, `supabase/preview/owner-nik.sql`, `supabase/people/remove-person.sql`, each with its check and tested in `scripts/test-sql-checks.sh`; a removal copy may change only its block "request" (`tests/sql-files.test.ts`) |
@@ -450,13 +450,13 @@ Each rule names the test or check that guards it.
 
 ## 6. Where settings live
 
-- **Dashboard settings** (Vercel, Supabase Auth, Resend): docs/dashboard-settings.md (the rule: CLAUDE.md, "Dashboard settings"). It is the source of truth, records who checked each setting and when, and names secrets only by name. Values are not copied here.
+- **Dashboard settings** (Vercel, Supabase Auth, Resend): docs/dashboard-settings.md (the rule: TRIAD.md, "Dashboard settings"). It is the source of truth, records who checked each setting and when, and names secrets only by name. Values are not copied here.
 - **The app's environment variables:**
   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `FEEDBOX_BOARD_SLUG` are read only through `lib/supabase/env.ts`. A missing one fails with "Missing environment variable <NAME>" (`env.ts:9-12`; `lib/supabase/env.test.ts`).
   - `NEXT_PUBLIC_SITE_URL` is optional, read in `lib/supabase/site.ts:10`.
   - In Vercel they are set per environment (docs/dashboard-settings.md, "App settings on Vercel"). Locally and in CI they come from `npx supabase status` (`playwright.config.ts:30-34`).
 - **Local Supabase settings:** `supabase/config.toml`. Where they differ from hosted, the difference is on purpose (docs/dashboard-settings.md, "Local Supabase (`supabase/config.toml`) against these settings").
-- **SQL that Nik runs on a hosted project:** files in `supabase/checks/`, `supabase/marker/`, `supabase/production/`, since task O2 `supabase/apply/` (a migration as Nik pastes it, guarded by the project marker), and since task F6 `supabase/preview/` (scripts for feedbox-preview only), since task F6a `supabase/apply/<project>-merge-undo.sql`, since task CT1 `supabase/apply/<project>-messages.sql`, and `supabase/people/` (removing a person on request: a template, copied per request), each reviewed and tested (CLAUDE.md, "SQL is code").
+- **SQL that Nik runs on a hosted project:** files in `supabase/checks/`, `supabase/marker/`, `supabase/production/`, since task O2 `supabase/apply/` (a migration as Nik pastes it, guarded by the project marker), and since task F6 `supabase/preview/` (scripts for feedbox-preview only), since task F6a `supabase/apply/<project>-merge-undo.sql`, since task CT1 `supabase/apply/<project>-messages.sql`, and `supabase/people/` (removing a person on request: a template, copied per request), each reviewed and tested (TRIAD.md, "SQL is code"; CLAUDE.md, "SQL scripts in this project").
 
 ## 7. Not built yet, and open decisions
 
