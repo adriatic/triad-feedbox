@@ -115,8 +115,8 @@ port = 55424
 # Uncomment to expose additional ports for testing user applications that send emails.
 # smtp_port = 54325
 # pop3_port = 54326
-# The same sender as the hosted projects (custom SMTP through Resend, see CLAUDE.md
-# "Dashboard settings"); Mailpit still catches every email, nothing is sent (task C1).
+# The same sender as the hosted projects (custom SMTP through Resend, see
+# docs/dashboard-settings.md); Mailpit still catches every email, nothing is sent (task C1).
 admin_email = "feedbox@pactresearch.net"
 sender_name = "Feedbox"
 
@@ -242,7 +242,7 @@ secure_password_change = false
 # require_current_password = true
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
 # Local only: 1 second (the hosted projects have 60), because the e2e tests send
-# two sign-in emails to one address within seconds (CLAUDE.md "Dashboard settings").
+# two sign-in emails to one address within seconds (docs/dashboard-settings.md).
 max_frequency = "1s"
 # Number of characters used in the email OTP. 8, as on the hosted projects (task C1).
 otp_length = 8

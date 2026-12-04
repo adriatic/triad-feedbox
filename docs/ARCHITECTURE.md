@@ -53,7 +53,7 @@ Next.js 16, App Router (`package.json`). It has five kinds of server code:
 | Proxy (Next.js 16's name for middleware) | `proxy.ts` | Runs before every page request: refreshes the session cookies and sends a person without a display name to /welcome |
 | Server-side Supabase access | `lib/supabase/server.ts` (the client), data.ts (all reads, and the vote write), `lib/messages/data.ts` (the messages part, task CT1), `lib/live/data.ts` (the rows of the change marker, task LU1), `lib/supabase/env.ts` (settings), `lib/supabase/site.ts` (the site's own address) | The only way the app reaches Supabase |
 
-**The core library:** `lib/feedbox/` is pure TypeScript with no Supabase or Next.js imports (CLAUDE.md, Layout). It holds the rules the screens share: permissions, validation, sorting, tab counts, the vote button's states, date formats and the changelog grouping. Its unit tests sit beside the code (`lib/feedbox/*.test.ts`). The messages part keeps its own rules and words the same way, in `lib/messages/core.ts` (section 8).
+**The core library:** `lib/feedbox/` is pure TypeScript with no Supabase or Next.js imports (`eslint.config.mjs`, `no-restricted-imports`). It holds the rules the screens share: permissions, validation, sorting, tab counts, the vote button's states, date formats and the changelog grouping. Its unit tests sit beside the code (`lib/feedbox/*.test.ts`). The messages part keeps its own rules and words the same way, in `lib/messages/core.ts` (section 8).
 
 **One board per deployment:** a deployment shows one board, named by the setting `FEEDBOX_BOARD_SLUG` (`lib/supabase/env.ts:22-25`). It is read with `getBoard()` (data.ts:15-24).
 
@@ -102,7 +102,7 @@ Each hosted project has two parts the app uses: Postgres and Supabase Auth.
 ### 1.4 Resend
 
 - **Who sends:** Supabase Auth sends the sign-in emails through Resend's SMTP server, `smtp.resend.com`, port 465, from `Feedbox <feedbox@pactresearch.net>`.
-- **Where that is set:** each hosted project's dashboard (CLAUDE.md, "Sign-in by email"). It is not in this repository, and the app never talks to Resend.
+- **Where that is set:** each hosted project's dashboard (docs/dashboard-settings.md, "Sign-in by email"). It is not in this repository, and the app never talks to Resend.
 - **Locally:** Mailpit catches every email instead, and nothing is sent (`supabase/config.toml:111-121`).
 
 ### 1.5 Vercel: Preview and Production
@@ -116,7 +116,7 @@ Each hosted project has two parts the app uses: Postgres and Supabase Auth.
 | `NEXT_PUBLIC_SITE_URL` | not set; the email link returns to the address in use (`lib/supabase/site.ts:9-17`) | `https://triad-feedbox-delta.vercel.app` |
 | Who can open it | Vercel sign-in needed (Standard Protection) | public |
 
-Source: CLAUDE.md, "Vercel". The values themselves live only in Vercel.
+Source: docs/dashboard-settings.md, "Vercel". The values themselves live only in Vercel.
 
 ### 1.6 GitHub
 
@@ -133,12 +133,12 @@ Source: CLAUDE.md, "Vercel". The values themselves live only in Vercel.
 
 - **Local Supabase:** the Supabase CLI runs it in Docker (colima on the Mac). Its settings are in `supabase/config.toml`: API on port 55421 and database on 55422 (lines 14 and 38), Mailpit for email.
   - `npm run db:start` starts the database only.
-  - `npm run e2e:supabase` starts the full stack the end-to-end tests need (CLAUDE.md, Commands).
+  - `npm run e2e:supabase` starts the full stack the end-to-end tests need (`package.json`, `README.md`).
 - **Playwright:**
   - The config (`playwright.config.ts`) builds the app and starts it on `http://127.0.0.1:3000`, with the local URL, the local publishable key and `FEEDBOX_BOARD_SLUG=lumen` (lines 25-35).
   - Tests run in the time zone `America/Los_Angeles` (line 23).
   - `e2e/local-supabase.ts:26-28` refuses any Supabase address other than `127.0.0.1`.
-- **Mirrored sign-in settings:** the local stack mirrors the hosted sign-in settings except where a difference is on purpose (CLAUDE.md, "Local Supabase against these settings").
+- **Mirrored sign-in settings:** the local stack mirrors the hosted sign-in settings except where a difference is on purpose (docs/dashboard-settings.md, "Local Supabase (`supabase/config.toml`) against these settings").
 
 ## 2. Who talks to whom
 
@@ -406,10 +406,10 @@ Decided by Nik on 2026-11-28 at 5:23 PM: while an owner's page is open and visib
 
 | Key | Where it is used | Where it lives |
 |---|---|---|
-| Publishable key of feedbox-preview or feedbox-prod (`sb_publishable_…`) | The app's server only: `lib/supabase/server.ts:12`, `proxy.ts:17-19`, read through `lib/supabase/env.ts:18-20` | Vercel setting `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, per environment (CLAUDE.md, "App settings on Vercel") |
+| Publishable key of feedbox-preview or feedbox-prod (`sb_publishable_…`) | The app's server only: `lib/supabase/server.ts:12`, `proxy.ts:17-19`, read through `lib/supabase/env.ts:18-20` | Vercel setting `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, per environment (docs/dashboard-settings.md, "App settings on Vercel") |
 | Secret key of either hosted project | **Nowhere in the app, CI or the Mac.** No file reads one (`lib/supabase/env.ts:4-5`: "Only the publishable key is ever read") | Only in the Supabase dashboard (the GitHub Actions secrets below were deleted on 2026-11-18) |
 | Local development keys (publishable and secret) of the Supabase stack in Docker | Playwright and the e2e helpers, read at run time from `npx supabase status` and never written to a file (`e2e/local-supabase.ts:1-4`). The local secret key is used only by `e2e/helpers.ts:11-13`, to make sign-in links without email, set up a state, and tidy up | Printed by the local stack; valid only at 127.0.0.1 |
-| Resend API keys `feedbox-preview` and `feedbox-prod` | Supabase Auth's SMTP password, one key per project | Only in Supabase and Resend (CLAUDE.md, Resend) |
+| Resend API keys `feedbox-preview` and `feedbox-prod` | Supabase Auth's SMTP password, one key per project | Only in Supabase and Resend (docs/dashboard-settings.md, "Resend") |
 | GitHub Actions secrets `SUPABASE_PREVIEW_URL`, `SUPABASE_PREVIEW_PUBLISHABLE_KEY`, `SUPABASE_PREVIEW_SECRET_KEY` (created 2026-11-13) | **Deleted on 2026-11-18** by Nik's decision A1-D1 (task A1a). Nothing ever used them: `.github/workflows/ci.yml` has no `secrets.` line, and no commit on any branch ever used them in a workflow | Nowhere. The repository has no Actions secret (`gh secret list` shows none); values were never read |
 
 **About the `NEXT_PUBLIC_` names:**
@@ -450,12 +450,12 @@ Each rule names the test or check that guards it.
 
 ## 6. Where settings live
 
-- **Dashboard settings** (Vercel, Supabase Auth, Resend): CLAUDE.md, section "Dashboard settings". It is the source of truth, records who checked each setting and when, and names secrets only by name. Values are not copied here.
+- **Dashboard settings** (Vercel, Supabase Auth, Resend): docs/dashboard-settings.md (the rule: CLAUDE.md, "Dashboard settings"). It is the source of truth, records who checked each setting and when, and names secrets only by name. Values are not copied here.
 - **The app's environment variables:**
   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `FEEDBOX_BOARD_SLUG` are read only through `lib/supabase/env.ts`. A missing one fails with "Missing environment variable <NAME>" (`env.ts:9-12`; `lib/supabase/env.test.ts`).
   - `NEXT_PUBLIC_SITE_URL` is optional, read in `lib/supabase/site.ts:10`.
-  - In Vercel they are set per environment (CLAUDE.md, "App settings on Vercel"). Locally and in CI they come from `npx supabase status` (`playwright.config.ts:30-34`).
-- **Local Supabase settings:** `supabase/config.toml`. Where they differ from hosted, the difference is on purpose (CLAUDE.md, "Local Supabase against these settings").
+  - In Vercel they are set per environment (docs/dashboard-settings.md, "App settings on Vercel"). Locally and in CI they come from `npx supabase status` (`playwright.config.ts:30-34`).
+- **Local Supabase settings:** `supabase/config.toml`. Where they differ from hosted, the difference is on purpose (docs/dashboard-settings.md, "Local Supabase (`supabase/config.toml`) against these settings").
 - **SQL that Nik runs on a hosted project:** files in `supabase/checks/`, `supabase/marker/`, `supabase/production/`, since task O2 `supabase/apply/` (a migration as Nik pastes it, guarded by the project marker), and since task F6 `supabase/preview/` (scripts for feedbox-preview only), since task F6a `supabase/apply/<project>-merge-undo.sql`, since task CT1 `supabase/apply/<project>-messages.sql`, and `supabase/people/` (removing a person on request: a template, copied per request), each reviewed and tested (CLAUDE.md, "SQL is code").
 
 ## 7. Not built yet, and open decisions

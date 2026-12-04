@@ -22,10 +22,10 @@ Feedbox is the worked example for an article about TRIAD (Tracker-Recorded, Inde
 - CI runs on the branch push itself, and Vercel builds a Preview of every pushed branch at `https://triad-feedbox-git-<branch>-nikolaj-ivancics-projects.vercel.app`, so checks and the Preview can be verified before the pull request exists.
 
 ## Branches, pull requests and merging
-1. Each task works on its own branch from `main`, named `f<n>-<topic>` (for example `f2-core`), and opens exactly ONE pull request into `main`.
+1. Each task works on its own branch from `main`, named after the task in lowercase with a short topic (for example `cm1-claude-md`, `mw1b-live-members`), and opens exactly ONE pull request into `main`.
 2. Never push to `main` directly. The ruleset on `main` restricts deletions, blocks force pushes, requires a pull request (0 approvals) and six status checks: `lint`, `typecheck`, `unit`, `db`, `e2e` (the jobs of `.github/workflows/ci.yml`) and `Vercel`.
 3. **Never merge** in a build task. Merging is a separate merge task (M2, M3, …), given only after Nik says "merge" in his chat with Claude.ai. Nik's word, with its time, is recorded in the TRIAD tracker, and the merge task message quotes it.
-4. A merge task: check that the branch head is the approved commit, confirm the pull request's checks are green, squash-merge with gh (`--match-head-commit`), delete the branch, confirm that the Production deployment of `main` succeeds, tag the merge commit `f<n>`, and report.
+4. A merge task: check that the branch head is the approved commit, confirm the pull request's checks are green, squash-merge with gh (`--match-head-commit`), delete the branch, confirm that the Production deployment of `main` succeeds, tag the merge commit with the task's code in lowercase (for example `lu1`, `mw1`, `cm1`), and report.
 
 ## Three rules that are never broken
 1. **You never hold a Supabase secret key**: not in a file on the Mac, not in your shell, not in a commit. No secret key of a hosted project exists anywhere outside the Supabase dashboard. (The three unused GitHub Actions secrets `SUPABASE_PREVIEW_SECRET_KEY`, `SUPABASE_PREVIEW_PUBLISHABLE_KEY` and `SUPABASE_PREVIEW_URL` were deleted on 2026-11-18, Nik's decision A1-D1.)
@@ -34,8 +34,8 @@ Feedbox is the worked example for an article about TRIAD (Tracker-Recorded, Inde
 
 ## Reports
 - Every task ends with a report `summary-task-<id>-<topic>.md` in `/Users/nikolajivancic/CC reports and tasks/`, also committed to the branch `cc-reports` of `adriatic/triad-feedbox` (file at the branch root; not the repository `adriatic/cc-reports`) and pushed.
-- Order: decisions Nik must make, then Steps for Nik (complete, numbered), then results, links, check names and commit hashes.
-- Before sending, search the report for unfilled placeholders or missing items and fix them.
+- Form: first the results, links, check names and commit hashes. Then "Steps for Nik", only for what only a person can judge: each step with its code (`<task>-1`, `<task>-2`, …) and a Result line; at most two windows and five steps; never watching windows for changes or searching dense pages. Say plainly when none are needed. Then "Decisions for Nik", in their own section at the end, each saying plainly "your decision" with a recommendation.
+- Before pushing, search the report for unfilled placeholders or missing items and fix them; push it once. The closing message in the terminal gives the `cc-reports` commit hash.
 - `cc-reports` is never merged into `main`. Use a separate worktree or `git switch`; never mix report commits into a task branch.
 - **Architecture description (task A1):** every task that changes how the parts connect (a new path, a new service, a key, or a rule in the "never" list) updates `docs/ARCHITECTURE.md` in the same pull request, and its report says so.
 - **Steps check links by clicking (Nik, F5d-3, 2026-11-17):** a step checks what a link does by clicking it, never by Chrome's hover address box, which did not show on Nik's Mac.
@@ -73,8 +73,6 @@ Every query Nik runs is written, tested and reviewed like any other code. Nik ne
 
 ## Dashboard settings
 **Rule (Nik, 2026-11-15 9:04 PM): dashboard settings are code too, and are checked.** Every setting that lives only in a dashboard (Vercel, Supabase, Resend) is written in [`docs/dashboard-settings.md`](docs/dashboard-settings.md), the source of truth, with who checked it and when. When a task needs a dashboard change, the task changes that file in the same pull request and gives Nik the step; after Nik's check, the "Checked" column is updated. **Secrets never appear there**: a row marked **SECRET** names the value and where it lives; never write, ask for or copy the value.
-
-Other files still name sections that moved there in task CM1: "App settings on Vercel", "Vercel", "Sign-in by email", "Resend", "Local Supabase against these settings"; they are in `docs/dashboard-settings.md` under the same headings. ("Commands" and "Layout" were dropped: see `package.json` and `eslint.config.mjs`.)
 
 ## Is TRIAD ready?
 `scripts/triad-ready.sh` (task T1; what it checks: its header, `README.md`, `tests/triad-ready.test.ts`) only reads. Nik runs it in a NEW Terminal tab, not inside Claude Code. When you add a piece to TRIAD, add its check in the script, in `README.md` and in `tests/triad-ready.test.ts`, and update the count of checks in all three.

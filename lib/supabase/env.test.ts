@@ -17,6 +17,8 @@ describe("app settings", () => {
     expect(read).toThrow(`Missing environment variable ${name}.`);
     vi.stubEnv(name, undefined);
     expect(read).toThrow(`Missing environment variable ${name}.`);
+    // Task CM1a: the error points to where the settings are recorded.
+    expect(read).toThrow('see "App settings on Vercel" in docs/dashboard-settings.md.');
   });
 
   it("each setting is returned when it is set", () => {
