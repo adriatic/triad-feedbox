@@ -21,6 +21,8 @@ export const MESSAGE_WORDS = {
   shownToOwner: "The owner will see your name and the email address you sign in with, so they can answer you.",
   send: "Send message",
   sent: "Your message was sent to the owner.",
+  /** When the server has not answered within the time limit (task MW1c). */
+  notSent: "Your message has not been sent yet. Check the connection and try again; your text is kept.",
   inboxTitle: "Messages",
   none: "No messages yet.",
   unreadMark: "New",

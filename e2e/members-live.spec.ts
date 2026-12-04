@@ -17,11 +17,18 @@
 // whether the database stored it, and what the person saw. Every attempt
 // must be stored exactly once or show an error in words: a silent loss fails.
 //
+// Task MW1c fixed the three silent losses MW1b found: V6 (a vote clicked
+// before the page has started) is now stored once; V8 (a vote waiting behind
+// a request with no answer) and M5 (a message whose request has no answer)
+// now say so in words after the time limit, and a later answer still counts.
+//
 // Each attempt's line is printed with the prefix "MW1B " (the task's report
 // reads them from the test output). The browser still never calls Supabase
 // (fixtures.ts).
 import type { Browser, BrowserContext, Request, Route } from "@playwright/test";
+import { ANSWER_TIME_LIMIT_MS, VOTE_NOT_REACHED } from "../lib/feedbox";
 import { CHANGES_PATH } from "../lib/live/words";
+import { MESSAGE_WORDS } from "../lib/messages/core";
 import { admin, boardId, people, sb, signIn, signInLink, userId, viewerState } from "./helpers";
 import { expect, test, type Page } from "./fixtures";
 
@@ -425,10 +432,10 @@ const VOTE_VARIANTS: VoteVariant[] = [
   { name: "V3 as V1, page requests slowed by 1.5 s", slow: { pages: 1500 }, click: "after-typing" },
   { name: "V4 as V2, page requests slowed by 1.5 s", slow: { pages: 1500 }, click: "during-redraw" },
   { name: "V5 Nik's way: type, vote as soon as the list shows the idea, page requests slowed by 1.5 s", slow: { pages: 1500 }, click: "as-soon-as-shown" },
-  // V6 fails: the click lands before React has started the page, and nothing happens (see the MW1b report).
+  // V6 (MW1c): the click lands before React has started the page; the browser posts the vote form itself.
   { name: "V6 vote with the mouse as soon as the board shows, before its scripts have started (scripts slowed by 1.5 s)", slow: { scripts: 1500 }, click: "before-start" },
   { name: "V7 as V6, but voting after the page has finished loading", slow: { scripts: 1500 }, click: "after-load" },
-  // V8 fails: a vote waits behind an earlier request that has no answer, shows as counted, and is never sent.
+  // V8 (MW1c): a vote waits behind an earlier request that has no answer; after the time limit it says so in words.
   { name: "V8 vote while an earlier vote's request in the same window has no answer (a stalled connection)", slow: {}, click: "behind-stalled", tries: 5 },
 ];
 const VOTE_TRIES = 15;
@@ -455,24 +462,45 @@ for (const v of VOTE_VARIANTS) {
         const first = ideas[tries + i]!;
         await voter.page.goto(`/?q=${encodeURIComponent(word)}`);
         await voter.page.waitForLoadState("load");
-        let stalled = 0;
+        let held: Route | null = null;
         await voter.page.route(
           (url) => url.pathname === "/",
           async (route) => {
-            if (route.request().method() === "POST" && stalled === 0) {
-              stalled += 1;
-              return; // no answer, ever
+            if (route.request().method() === "POST" && held === null) {
+              held = route; // no answer, until released below
+              return;
             }
             await route.continue().catch(() => undefined);
           },
         );
         await voteButton(voter.page, first.title).click();
         const before = sent.length;
+        const clicked = Date.now();
         await voteButton(voter.page, target.title).click();
         const saw = await voteSeen(voter.page, target.title);
+        const waited = Date.now() - clicked;
         const stored = await votesOf(target.id, voterId);
         const mine = sent.slice(before);
-        attempts.push({ variant: v.name.slice(0, 2), n: i + 1, sent: mine.length, status: actionsText(mine), stored, saw, lost: stored !== 1 && !saw.includes("error:") });
+        // MW1c: words, and the count as the database last said (0, not counted), since the vote was not sent.
+        expect(saw).toBe(`Vote, 0 votes; error: ${VOTE_NOT_REACHED}`);
+        expect(mine.length).toBe(0);
+        expect(stored).toBe(0);
+        expect(waited).toBeGreaterThanOrEqual(ANSWER_TIME_LIMIT_MS - 500);
+        // The connection comes back: the earlier request is answered, the waiting vote is sent, and its late answer sets the button.
+        await held!.continue().catch(() => undefined);
+        await expect(voteButton(voter.page, target.title)).toHaveAttribute("aria-label", `Remove your vote, 1 vote: ${target.title}`, { timeout: SETTLE });
+        await expect(row(voter.page, target.title).getByRole("alert")).toHaveCount(0);
+        const later = await votesOf(target.id, voterId);
+        expect(later).toBe(1);
+        attempts.push({
+          variant: v.name.slice(0, 2),
+          n: i + 1,
+          sent: mine.length,
+          status: actionsText(mine),
+          stored,
+          saw: `${saw} (after ${(waited / 1000).toFixed(1)} s); once the earlier request was answered: ${await voteSeen(voter.page, target.title)}, stored ${later}`,
+          lost: stored !== 1 && !saw.includes("error:"),
+        });
         await voter.page.unrouteAll({ behavior: "ignoreErrors" });
         continue;
       }
@@ -484,14 +512,28 @@ for (const v of VOTE_VARIANTS) {
           // A person's click as soon as the button shows: the mouse, without Playwright's waiting.
           const button = voteButton(voter.page, target.title);
           await button.waitFor();
+          // The search lists up to 15 of these ideas; bring this one into the window first (MW1c: without this, MW1b clicked beside some buttons).
+          // (The browser's own scroll, at once: Playwright's would wait, and the page would have started by then.)
+          await button.evaluate((el) => el.scrollIntoView({ block: "center" }));
           const box = (await button.boundingBox())!;
           await voter.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+          // MW1c: the browser posts the vote form and comes back to the same page, at the idea's row.
+          await voter.page.waitForURL((url) => url.hash === `#idea-${target.id}`, { timeout: SETTLE });
         } else {
           await voteButton(voter.page, target.title).click();
         }
         const saw = await voteSeen(voter.page, target.title);
         const stored = await votesOf(target.id, voterId);
         const mine = sent.slice(before);
+        if (v.click === "before-start") {
+          // The same page (the board, still searched), showing the true count.
+          const url = new URL(voter.page.url());
+          expect(url.pathname).toBe("/");
+          expect(url.searchParams.get("q")).toBe(`${word}${tail}`);
+          expect(saw).toBe("Remove your vote, 1 vote");
+          await expect(voteButton(voter.page, target.title)).toBeInViewport();
+        }
+        expect(stored).toBe(1);
         attempts.push({ variant: v.name.slice(0, 2), n: i + 1, sent: mine.length, status: actionsText(mine), stored, saw, lost: stored !== 1 && !saw.includes("error:") });
         continue;
       }
@@ -544,7 +586,7 @@ const MESSAGE_VARIANTS: MessageVariant[] = [
   { name: "M2 send right after a vote in the same window (footer link, then type and send)", slow: {}, how: "after-a-vote" },
   { name: "M3 as M1, before the page's scripts have started (scripts slowed by 1.5 s)", slow: { scripts: 1500 }, how: "at-once-after-open" },
   { name: "M4 as M2, page requests slowed by 1.5 s", slow: { pages: 1500 }, how: "after-a-vote" },
-  // M5 fails: the message's own request has no answer, and the page shows nothing but a greyed button.
+  // M5 (MW1c): the message's own request has no answer; after the time limit it says so, keeping the text.
   { name: "M5 send when the message's own request has no answer (a stalled connection)", slow: {}, how: "own-request-stalled", tries: 4 },
 ];
 /** Five messages an hour per person (the database's limit): each variant uses two senders. */
@@ -566,6 +608,7 @@ for (const v of MESSAGE_VARIANTS) {
         const i = s * (tries / 2) + k;
         const body = `MW1b ${v.name.slice(0, 2)} message ${i + 1} ${RUN}`;
         let before = sent.length;
+        let held: Route | null = null;
         if (v.how === "after-a-vote") {
           await sender.page.goto(`/?q=${encodeURIComponent(ideas[i]!.title)}`);
           await voteButton(sender.page, ideas[i]!.title).click();
@@ -575,10 +618,14 @@ for (const v of MESSAGE_VARIANTS) {
         } else if (v.how === "own-request-stalled") {
           await sender.page.goto("/contact");
           await sender.page.waitForLoadState("load");
+          held = null;
           await sender.page.route(
             (url) => url.pathname === "/contact",
             async (route) => {
-              if (route.request().method() === "POST") return; // no answer, ever
+              if (route.request().method() === "POST" && held === null) {
+                held = route; // no answer, until released below
+                return;
+              }
               await route.continue().catch(() => undefined);
             },
           );
@@ -598,9 +645,26 @@ for (const v of MESSAGE_VARIANTS) {
           await box.fill(body);
           await contactForm(sender.page).getByRole("button", { name: "Send message" }).click();
         }
-        const saw = await messageSeen(sender.page);
+        const clicked = Date.now();
+        let saw = await messageSeen(sender.page);
         const stored = await messagesWith(body);
         const mine = sent.slice(before);
+        if (v.how === "own-request-stalled") {
+          // MW1c: words after the time limit, the text kept, Send usable again.
+          const waited = Date.now() - clicked;
+          expect(saw).toBe(`error: ${MESSAGE_WORDS.notSent}`);
+          expect(waited).toBeGreaterThanOrEqual(ANSWER_TIME_LIMIT_MS - 500);
+          const form = contactForm(sender.page);
+          await expect(form.getByLabel("Your message")).toHaveValue(body);
+          await expect(form.getByRole("button", { name: "Send message" })).toBeEnabled();
+          // The connection comes back: the late answer still shows, and the message is stored once.
+          await held!.continue().catch(() => undefined);
+          await expect(form.getByRole("status")).toHaveText(MESSAGE_WORDS.sent, { timeout: SETTLE });
+          await expect(form.getByLabel("Your message")).toHaveValue("");
+          const later = await messagesWith(body);
+          expect(later).toBe(1);
+          saw = `${saw} (after ${(waited / 1000).toFixed(1)} s; text kept, Send usable); once answered: "${MESSAGE_WORDS.sent}", stored ${later}`;
+        }
         attempts.push({
           variant: v.name.slice(0, 2),
           n: i + 1,

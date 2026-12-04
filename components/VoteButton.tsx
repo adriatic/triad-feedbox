@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { formatNumber, formatVotes, voteButtonLabel, type VoteState } from "@/lib/feedbox";
 import { useVote } from "./useVote";
+import { voteFromForm } from "./vote-action";
 
 function UpArrow({ size }: { size: number }) {
   return (
@@ -24,6 +25,13 @@ export function useSignInHref(): string {
  * The vote button with its count (Main.dc.html, Idea.dc.html). Pressed means
  * "you voted"; pressing again removes your vote. A visitor's button leads to
  * sign-in. `canVote` is false for a visitor, and on a hidden or merged idea.
+ *
+ * Task MW1c: the button is the submit button of a small form whose action is
+ * the vote server action, so a click before the page's scripts have started
+ * is sent by the browser itself (as the Contact form is) and stored once; the
+ * person comes back to this page at the idea's row (`#idea-<id>`). After the
+ * page has started, the click is handled here as before (optimistic count,
+ * one request per click) and the form is never submitted.
  */
 export function VoteButton({
   ideaId,
@@ -41,6 +49,8 @@ export function VoteButton({
   large?: boolean;
 }) {
   const signInHref = useSignInHref();
+  const path = usePathname();
+  const search = useSearchParams().toString();
   const { shown, pending, error, toggle } = useVote(ideaId, initial);
   const className = large ? "vote vote-large" : "vote";
   const arrow = <UpArrow size={large ? 20 : 18} />;
@@ -55,15 +65,22 @@ export function VoteButton({
     );
   }
   return (
-    <div className="vote-wrap">
+    <form id={`idea-${ideaId}`} className="vote-wrap" action={voteFromForm}>
+      <input type="hidden" name="idea" value={ideaId} />
+      <input type="hidden" name="want" value={shown.voted ? "take-back" : "vote"} />
+      <input type="hidden" name="back" value={search ? `${path}?${search}` : path} />
       <button
-        type="button"
+        type="submit"
         className={className}
         aria-pressed={shown.voted}
         aria-label={`${voteButtonLabel(shown)}: ${title}`}
         aria-busy={pending}
         disabled={!canVote}
-        onClick={toggle}
+        onClick={(e) => {
+          // The page has started: vote without the form (and without leaving the page).
+          e.preventDefault();
+          void toggle();
+        }}
       >
         {arrow}
         {count}
@@ -73,6 +90,6 @@ export function VoteButton({
           {error}
         </p>
       )}
-    </div>
+    </form>
   );
 }
