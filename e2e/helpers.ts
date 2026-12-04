@@ -55,6 +55,13 @@ export async function signIn(page: Page, baseURL: string, email: string, display
     await expect(page).toHaveURL(/\/welcome\?next=/);
     await page.getByLabel("Name shown with your ideas").fill(displayName);
     await page.getByRole("button", { name: "Continue" }).click();
+    // Task CM1a: wait until the name is saved and the page has left /welcome.
+    // The header already reads "Signed in" on /welcome, so the check below
+    // alone let a test go on (and cut the save short) before the name was stored.
+    await expect(page).not.toHaveURL(/\/welcome(\?|$)/);
+    // (An owner's header reads "Signed in as owner" instead of the name.)
+    const named = displayName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await expect(viewerState(page)).toHaveText(new RegExp(`^Signed in as (${named}|owner)$`));
   }
   await expect(viewerState(page)).not.toHaveText("Viewing as visitor");
 }

@@ -249,7 +249,7 @@ else
   fail "Reports branch" "branch $REPORTS_BRANCH was not found on GitHub, so Claude.ai cannot read the reports there. Tell Claude Code."
 fi
 
-# --- 14. Required checks on main (extra: from CLAUDE.md, the ruleset since M5) -----------------------
+# --- 14. Required checks on main (extra: from CLAUDE.md, "Branches"; the ruleset since M5) -----------------------
 if [ "$GH_OK" != 1 ]; then
   fail "Required checks" "$NEED_GH"
 elif gh_read api "repos/$REPO/rules/branches/$MAIN_BRANCH" \
