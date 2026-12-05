@@ -17,6 +17,7 @@ import { SearchBox } from "@/components/SearchBox";
 import { SortMenu } from "@/components/SortMenu";
 import { StatusChip } from "@/components/StatusChip";
 import { VoteButton } from "@/components/VoteButton";
+import { drawnMarker } from "@/lib/live/data";
 import { getBoard, getIdeas, getMyVotes, getViewer, searchIdeaIds } from "@/lib/supabase/data";
 import { boardSlug } from "@/lib/supabase/env";
 
@@ -34,6 +35,8 @@ export default async function BoardPage({
   const query = searchText(typeof qParam === "string" ? qParam : "");
   const viewer = await getViewer(board.id);
   const includeHidden = viewer.role === "owner";
+  // Task LU2: an owner's page is never older than the marker its live updates start from.
+  if (includeHidden) await drawnMarker(board.id);
   const [ideas, matchIds] = await Promise.all([getIdeas(board.id), query ? searchIdeaIds(board.id, query) : Promise.resolve(null)]);
   const counts = tabCounts(ideas, { includeHidden });
   let shown: Idea[] = ideasForTab(ideas, tab, sort, { includeHidden });
