@@ -1,6 +1,6 @@
 # Dashboard settings (the record)
 
-The rule is in CLAUDE.md, section "Dashboard settings": every setting that lives only in a dashboard (Vercel, Supabase, Resend) is written here, as the source of truth, with who checked it and when. A task that needs a dashboard change changes this file in the same pull request and gives Nik the step; after Nik's check, the "Checked" column is updated. **Secrets never appear here**: a row marked **SECRET** names the value and where it lives; the value itself exists only in that dashboard. Never write, ask for or copy it.
+The rule is in TRIAD.md, section "Dashboard settings": every setting that lives only in a dashboard (Vercel, Supabase, Resend) is written here, as the source of truth, with who checked it and when. A task that needs a dashboard change changes this file in the same pull request and gives Nik the step; after Nik's check, the "Checked" column is updated. **Secrets never appear here**: a row marked **SECRET** names the value and where it lives; the value itself exists only in that dashboard. Never write, ask for or copy it.
 
 Moved here from CLAUDE.md by task CM1 (2026-12-03), unchanged except that references to CLAUDE.md's sections now say "CLAUDE.md".
 

@@ -1,3 +1,5 @@
+**Read [TRIAD.md](TRIAD.md) first; it holds the rules for every TRIAD project.** This file holds only what is specific to Feedbox.
+
 # CLAUDE.md: working rules for Claude Code in this repository
 
 Only what the repository cannot show. What the code, `package.json`, `README.md`, `docs/ARCHITECTURE.md` or a script's header already says is not repeated here (task CM1).
@@ -5,6 +7,7 @@ Only what the repository cannot show. What the code, `package.json`, `README.md`
 ## Where things are
 - Local folder on Nik's Mac: `/Users/nikolajivancic/Work/triad-feedbox`
 - Reports and task texts: `/Users/nikolajivancic/CC reports and tasks/`; design inputs: its `feedbox-inputs/` (also copied into `design/`)
+- Reports branch: `cc-reports` of `adriatic/triad-feedbox` (not the repository `adriatic/cc-reports`)
 - Vercel project `triad-feedbox`, team `nikolaj-ivancics-projects`. Supabase: organisation TRIAD (Pro plan), projects `feedbox-preview` and `feedbox-prod`, region Americas
 
 Feedbox is the worked example for an article about TRIAD (Tracker-Recorded, Independently Approved Development). Keep everything generic. Nothing from pact-web goes in this repository.
@@ -18,27 +21,18 @@ Feedbox is the worked example for an article about TRIAD (Tracker-Recorded, Inde
   - Pull request (after pushing): `env -u GH_TOKEN ~/gh-cli pr create --repo adriatic/triad-feedbox --base main --head <branch> --title "..." --body-file <file>`
   - Checks: `env -u GH_TOKEN ~/gh-cli pr checks <number> --repo adriatic/triad-feedbox`
   - Merge, only in a merge task: `env -u GH_TOKEN ~/gh-cli pr merge <number> --repo adriatic/triad-feedbox --squash --match-head-commit <approved sha>`
-- **Never print, copy or move a token.** Never run `gh auth token`, never use `--show-token`, never echo `GH_TOKEN`. Never open key or environment files; refer to them by name only. Do not look for other credentials.
 - CI runs on the branch push itself, and Vercel builds a Preview of every pushed branch at `https://triad-feedbox-git-<branch>-nikolaj-ivancics-projects.vercel.app`, so checks and the Preview can be verified before the pull request exists.
 
-## Branches, pull requests and merging
-1. Each task works on its own branch from `main`, named after the task in lowercase with a short topic (for example `cm1-claude-md`, `mw1b-live-members`), and opens exactly ONE pull request into `main`.
-2. Never push to `main` directly. The ruleset on `main` restricts deletions, blocks force pushes, requires a pull request (0 approvals) and six status checks: `lint`, `typecheck`, `unit`, `db`, `e2e` (the jobs of `.github/workflows/ci.yml`) and `Vercel`.
-3. **Never merge** in a build task. Merging is a separate merge task (M2, M3, …), given only after Nik says "merge" in his chat with Claude.ai. Nik's word, with its time, is recorded in the TRIAD tracker, and the merge task message quotes it.
-4. A merge task: check that the branch head is the approved commit, confirm the pull request's checks are green, squash-merge with gh (`--match-head-commit`), delete the branch, confirm that the Production deployment of `main` succeeds, tag the merge commit with the task's code in lowercase (for example `lu1`, `mw1`, `cm1`), and report.
+## The ruleset on `main`
+The ruleset on `main` restricts deletions, blocks force pushes, requires a pull request (0 approvals) and six status checks: `lint`, `typecheck`, `unit`, `db`, `e2e` (the jobs of `.github/workflows/ci.yml`) and `Vercel`.
 
 ## Three rules that are never broken
 1. **You never hold a Supabase secret key**: not in a file on the Mac, not in your shell, not in a commit. No secret key of a hosted project exists anywhere outside the Supabase dashboard. (The three unused GitHub Actions secrets `SUPABASE_PREVIEW_SECRET_KEY`, `SUPABASE_PREVIEW_PUBLISHABLE_KEY` and `SUPABASE_PREVIEW_URL` were deleted on 2026-11-18, Nik's decision A1-D1.)
-2. **You never apply a change to a hosted database.** No `supabase login`, no `supabase db push`, no SQL against `feedbox-preview` or `feedbox-prod`. You write the migration; Claude.ai reads it line by line; Nik runs it, first on Preview, then on Production. Local Supabase in Docker (colima) for tests is fine.
+2. **You never apply a change to a hosted database** (TRIAD.md, "Hosted databases"). No `supabase login`, no `supabase db push`, no SQL against `feedbox-preview` or `feedbox-prod`. Local Supabase in Docker (colima) for tests is fine.
 3. **No secrets on the Mac for this project.** No `.env.local` with keys, no Supabase CLI login, no machine-user token. `.gitignore` excludes every `.env*` file.
 
-## Reports
-- Every task ends with a report `summary-task-<id>-<topic>.md` in `/Users/nikolajivancic/CC reports and tasks/`, also committed to the branch `cc-reports` of `adriatic/triad-feedbox` (file at the branch root; not the repository `adriatic/cc-reports`) and pushed.
-- Form: first the results, links, check names and commit hashes. Then "Steps for Nik", only for what only a person can judge: each step with its code (`<task>-1`, `<task>-2`, …) and a Result line; at most two windows and five steps; never watching windows for changes or searching dense pages. Say plainly when none are needed. Then "Decisions for Nik", in their own section at the end, each saying plainly "your decision" with a recommendation.
-- Before pushing, search the report for unfilled placeholders or missing items and fix them; push it once. The closing message in the terminal gives the `cc-reports` commit hash.
-- `cc-reports` is never merged into `main`. Use a separate worktree or `git switch`; never mix report commits into a task branch.
-- **Architecture description (task A1):** every task that changes how the parts connect (a new path, a new service, a key, or a rule in the "never" list) updates `docs/ARCHITECTURE.md` in the same pull request, and its report says so.
-- **Steps check links by clicking (Nik, F5d-3, 2026-11-17):** a step checks what a link does by clicking it, never by Chrome's hover address box, which did not show on Nik's Mac.
+## Architecture description (task A1)
+Every task that changes how the parts connect (a new path, a new service, a key, or a rule in the "never" list) updates `docs/ARCHITECTURE.md` in the same pull request, and its report says so.
 
 ## Database
 - Supabase projects were created with "Automatically expose new tables" ON and "Enable automatic RLS" OFF. So every migration revokes the default grants, grants explicitly, and enables RLS on every table it creates: revoke all from anon and authenticated, grant back only what is needed (column by column for writes), enable RLS, add policies. Every security definer function: `set search_path = ''` and full schema names.
@@ -47,9 +41,8 @@ Feedbox is the worked example for an article about TRIAD (Tracker-Recorded, Inde
 - Tests: `supabase/tests/NN_name.sql`, each in a transaction that is rolled back, sharing `supabase/tests/_helpers.psql`. Test boards never use the slug `lumen`.
 - **A migration is never edited after it has run on feedbox-preview**, not even its comment lines: production must get exactly the file that ran on Preview (`tests/sql-files.test.ts` pins its sha256). A fix is a new migration.
 
-## SQL is code (Nik, 2026-11-13)
-Every query Nik runs is written, tested and reviewed like any other code. Nik never types SQL from the tracker and never compares results by eye.
-- **Every SQL Nik runs is a file in this repository**, reviewed by Claude.ai line by line, and run from a raw GitHub link pinned to a commit. That includes read-only checks.
+## SQL scripts in this project
+The rule "SQL is code" is in TRIAD.md. Here, how Feedbox follows it:
 - **Which project:** SQL cannot tell feedbox-preview from feedbox-prod (Supabase exposes no project name or ref), so each hosted project holds a marker row in `triad.project`, set once with `supabase/marker/feedbox-preview.sql` or `supabase/marker/feedbox-prod.sql`; the local database is marked `local` by `supabase/marker/local.sql` on every reset. Every check, and every changing script, reads the marker first and refuses in the wrong project.
 - **Check scripts** (`supabase/checks/<project>-<moment>.sql`):
   - ONE read-only `SELECT`, with no `$` quoting and no statement that changes anything.
@@ -72,10 +65,10 @@ Every query Nik runs is written, tested and reviewed like any other code. Nik ne
 - The hosted projects require email confirmation, and each project's dashboard (Authentication, Emails, Templates) must hold exactly these two subjects and bodies. Nik pastes them; a change to a template file is a step for Nik in both projects.
 
 ## Dashboard settings
-**Rule (Nik, 2026-11-15 9:04 PM): dashboard settings are code too, and are checked.** Every setting that lives only in a dashboard (Vercel, Supabase, Resend) is written in [`docs/dashboard-settings.md`](docs/dashboard-settings.md), the source of truth, with who checked it and when. When a task needs a dashboard change, the task changes that file in the same pull request and gives Nik the step; after Nik's check, the "Checked" column is updated. **Secrets never appear there**: a row marked **SECRET** names the value and where it lives; never write, ask for or copy the value.
+Feedbox's dashboard settings (Vercel, Supabase, Resend) are recorded in [`docs/dashboard-settings.md`](docs/dashboard-settings.md). The rule is in TRIAD.md, "Dashboard settings".
 
 ## Is TRIAD ready?
 `scripts/triad-ready.sh` (task T1; what it checks: its header, `README.md`, `tests/triad-ready.test.ts`) only reads. Nik runs it in a NEW Terminal tab, not inside Claude Code. When you add a piece to TRIAD, add its check in the script, in `README.md` and in `tests/triad-ready.test.ts`, and update the count of checks in all three.
 
 ## Later
-- Later tasks add `TRIAD.md` and `templates/` (at the root).
+- Later tasks add `templates/` (at the root).
