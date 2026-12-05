@@ -68,7 +68,7 @@ The rule "SQL is code" is in TRIAD.md. Here, how Feedbox follows it:
 Feedbox's dashboard settings (Vercel, Supabase, Resend) are recorded in [`docs/dashboard-settings.md`](docs/dashboard-settings.md). The rule is in TRIAD.md, "Dashboard settings".
 
 ## Is TRIAD ready?
-`scripts/triad-ready.sh` (task T1; what it checks: its header, `README.md`, `tests/triad-ready.test.ts`) only reads. Nik runs it in a NEW Terminal tab, not inside Claude Code. When you add a piece to TRIAD, add its check in the script, in `README.md` and in `tests/triad-ready.test.ts`, and update the count of checks in all three.
+`scripts/triad-ready.sh` (task T1; what it checks: its header, `README.md`, `tests/triad-ready.test.ts`) only reads. Claude Code runs it at the end of a task when the task asks; Nik may run it himself in a new Terminal tab. When you add a piece to TRIAD, add its check in the script, in `README.md` and in `tests/triad-ready.test.ts`, and update the count of checks in all three.
 
 ## Later
 - Later tasks add `templates/` (at the root).
