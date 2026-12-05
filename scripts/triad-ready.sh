@@ -2,7 +2,7 @@
 # =============================================================================
 # scripts/triad-ready.sh: is TRIAD ready on this Mac? (task T1)
 #
-# Run it in a NEW Terminal tab (not inside Claude Code), before a session:
+# Claude Code runs it at the end of a task when the task asks; you may run it yourself in a new Terminal tab.
 #
 #   /Users/nikolajivancic/Work/triad-feedbox/scripts/triad-ready.sh
 #
