@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPoller, FAILURES_BEFORE_PAUSED, LIVE_INTERVAL_MS, type PollerOptions } from "./poller";
 
 // The timing of live updates (task LU1), with fake timers: visible, hidden,
-// visible again, and failures.
+// visible again, and failures; since task LU2, the marker the page was drawn with.
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -192,6 +192,55 @@ describe("live updates: timing (task LU1)", () => {
     state.answer = "a";
     await wait(5000);
     expect(fetchMarker).toHaveBeenCalledTimes(2);
+    expect(onChange).not.toHaveBeenCalled();
+    poller.stop();
+  });
+
+  it("drawn with a marker: a first answer that differs refreshes at once (task LU2)", async () => {
+    // The page was drawn at marker "a"; a member changed the board before the page's first answer.
+    const { state, fetchMarker, onChange, poller } = setup({ drawnMarker: "a" });
+    state.answer = "b";
+    poller.start();
+    await settle();
+    expect(fetchMarker).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    // And then only on the next change.
+    await wait(5000);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    state.answer = "c";
+    await wait(5000);
+    expect(onChange).toHaveBeenCalledTimes(2);
+    poller.stop();
+  });
+
+  it("drawn with a marker: a first answer that is the same does not refresh (task LU2)", async () => {
+    const { onChange, poller } = setup({ drawnMarker: "a" });
+    poller.start();
+    await settle();
+    await wait(5000);
+    expect(onChange).not.toHaveBeenCalled();
+    poller.stop();
+  });
+
+  it("drawn with a marker and opened hidden: the first answer when shown is compared with it (task LU2)", async () => {
+    const { state, fetchMarker, onChange, poller } = setup({ drawnMarker: "a" });
+    state.visible = false;
+    poller.start();
+    state.answer = "b";
+    await wait(30_000);
+    expect(fetchMarker).not.toHaveBeenCalled();
+    state.visible = true;
+    poller.visibilityChanged();
+    await settle();
+    expect(onChange).toHaveBeenCalledTimes(1);
+    poller.stop();
+  });
+
+  it("no drawn marker (the server could not read it): the first answer is only remembered (task LU2)", async () => {
+    const { state, onChange, poller } = setup({ drawnMarker: null });
+    state.answer = "b";
+    poller.start();
+    await settle();
     expect(onChange).not.toHaveBeenCalled();
     poller.stop();
   });

@@ -5,7 +5,9 @@
 // while hidden and asks at once when shown. Failed requests show one quiet
 // line after several in a row. Anyone who is not an owner is refused by
 // GET /api/changes. The browser still never calls Supabase (fixtures.ts).
-import type { Browser, BrowserContext, Request } from "@playwright/test";
+// LU2: a change made after the page is drawn and before its first answer
+// shows at that answer; the tests wait for the answer of the page they opened.
+import type { Browser, BrowserContext, Frame, Request } from "@playwright/test";
 import { CHANGES_PATH, CHANGES_REFUSALS } from "../lib/live/words";
 import { LIVE_PAUSED_TEXT } from "../lib/live/poller";
 import { admin, boardId, people, signIn, userId, viewerState } from "./helpers";
@@ -48,8 +50,34 @@ async function as(browser: Browser, baseURL: string, email: string | null, viewp
 }
 
 const isChanges = (r: Request) => new URL(r.url()).pathname === CHANGES_PATH;
-/** Wait until the page has asked for the marker once and got it (so it has a marker to compare with). */
-const firstMarker = (page: Page) => page.waitForResponse((r) => isChanges(r.request()) && r.ok());
+/**
+ * Open a page (goto, or a sign-in that ends on it) and wait until THAT page has
+ * asked for the marker and got it (task LU2). An answer to a request the page
+ * before it sent does not count: each request is tagged with the number of
+ * main-frame navigations seen when it was sent, and only requests sent after
+ * the first navigation of open() count. (Before LU2 any answer counted, so a
+ * test could hide the tab before the new page had asked at all.)
+ */
+async function openAndWaitForMarker(page: Page, open: () => Promise<unknown>) {
+  let navigations = 0;
+  const sentAfter = new WeakMap<Request, number>();
+  const onNavigated = (frame: Frame) => {
+    if (frame === page.mainFrame()) navigations += 1;
+  };
+  const onRequest = (r: Request) => {
+    if (isChanges(r)) sentAfter.set(r, navigations);
+  };
+  page.on("framenavigated", onNavigated);
+  page.on("request", onRequest);
+  try {
+    const answered = page.waitForResponse((r) => isChanges(r.request()) && r.ok() && (sentAfter.get(r.request()) ?? 0) > 0);
+    await open();
+    await answered;
+  } finally {
+    page.off("framenavigated", onNavigated);
+    page.off("request", onRequest);
+  }
+}
 const row = (page: Page, title: string) => page.getByTestId("idea-row").filter({ hasText: title });
 const messagesLink = (page: Page) => page.locator("header.site-header").getByTestId("messages-link");
 const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
@@ -102,10 +130,8 @@ test("members and visitors do not ask for changes (task LU1)", async ({ browser,
 test("the owner's open board shows a member's vote, idea, vote taken back and comment within 10 seconds, keeping scroll and search text (task LU1)", async ({ browser, baseURL }) => {
   // A short window, so the board can be scrolled.
   const owner = await as(browser, baseURL!, null, { width: 1280, height: 480 });
-  const asked = firstMarker(owner.page);
-  await signIn(owner.page, baseURL!, ownerEmail, null);
+  await openAndWaitForMarker(owner.page, () => signIn(owner.page, baseURL!, ownerEmail, null));
   await expect(viewerState(owner.page)).toHaveText("Signed in as owner");
-  await asked;
   const member = await as(browser, baseURL!, memberEmail);
 
   // 1. A vote on an idea already on the board, while the owner is scrolled down.
@@ -152,11 +178,10 @@ test("the owner's open board shows a member's vote, idea, vote taken back and co
 test("a member's message shows on the owner's open Messages page and in the header count within 10 seconds (task LU1)", async ({ browser, baseURL }) => {
   const board = await as(browser, baseURL!, ownerEmail);
   const inbox = await as(browser, baseURL!, ownerEmail);
-  const askedBoard = firstMarker(board.page);
-  const askedInbox = firstMarker(inbox.page);
-  await board.page.goto("/");
-  await inbox.page.goto("/messages");
-  await Promise.all([askedBoard, askedInbox]);
+  await Promise.all([
+    openAndWaitForMarker(board.page, () => board.page.goto("/")),
+    openAndWaitForMarker(inbox.page, () => inbox.page.goto("/messages")),
+  ]);
   const label = (await messagesLink(board.page).textContent()) ?? "";
   const unread = Number(/\((\d+)\)/.exec(label)?.[1] ?? "0");
 
@@ -181,9 +206,7 @@ test("a member's message shows on the owner's open Messages page and in the head
 
 test("a hidden tab asks nothing; shown again it asks at once and shows what changed (task LU1)", async ({ browser, baseURL }) => {
   const owner = await as(browser, baseURL!, ownerEmail);
-  const asked = firstMarker(owner.page);
-  await owner.page.goto("/");
-  await asked;
+  await openAndWaitForMarker(owner.page, () => owner.page.goto("/"));
   const times: number[] = [];
   owner.page.on("request", (r) => isChanges(r) && times.push(Date.now()));
 
@@ -211,11 +234,50 @@ test("a hidden tab asks nothing; shown again it asks at once and shows what chan
   await owner.context.close();
 });
 
+test("a change made after the page is drawn and before its first answer shows at that answer (task LU2)", async ({ browser, baseURL }) => {
+  const TITLE = "Tag notes by colour";
+  const owner = await as(browser, baseURL!, ownerEmail);
+  // Leave the board for a page that does not ask, so every request held below is the new board page's.
+  await owner.page.goto("/changelog");
+  // Hold the page's requests for the marker until the member has voted.
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  let held = 0;
+  let firstHeld: () => void = () => {};
+  const asked = new Promise<void>((r) => (firstHeld = r));
+  await owner.context.route(`**${CHANGES_PATH}`, async (route) => {
+    held += 1;
+    firstHeld();
+    await gate;
+    await route.continue();
+  });
+  await owner.page.goto("/");
+  // The board is drawn and has sent its first request, which waits here.
+  await asked;
+  const before = Number(await row(owner.page, TITLE).getByTestId("vote-count").textContent());
+
+  // The member votes now: after the owner's page was drawn, before its first answer.
+  const member = await as(browser, baseURL!, memberEmail);
+  await member.page.goto("/");
+  await row(member.page, TITLE).getByRole("button", { name: /^Vote, / }).click();
+  await expect(row(member.page, TITLE).getByRole("button", { name: /^Remove your vote/ })).toBeVisible();
+  expect(held).toBe(1);
+  await expect(row(owner.page, TITLE).getByTestId("vote-count")).toHaveText(String(before));
+
+  // The first answer goes out now and already holds the vote: the page shows it,
+  // without waiting for a later change (before task LU2 it was only remembered).
+  const answered = owner.page.waitForResponse((r) => isChanges(r.request()) && r.ok());
+  release();
+  await answered;
+  await expect(row(owner.page, TITLE).getByTestId("vote-count")).toHaveText(String(before + 1), LIVE);
+
+  await member.context.close();
+  await owner.context.close();
+});
+
 test("one failed request shows nothing; several in a row show one quiet line, gone when they work again (task LU1)", async ({ browser, baseURL }) => {
   const owner = await as(browser, baseURL!, ownerEmail);
-  const asked = firstMarker(owner.page);
-  await owner.page.goto("/");
-  await asked;
+  await openAndWaitForMarker(owner.page, () => owner.page.goto("/"));
   let failed = 0;
   await owner.context.route(`**${CHANGES_PATH}`, (route) => {
     failed += 1;

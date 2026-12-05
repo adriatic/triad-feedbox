@@ -24,9 +24,20 @@ import { SignInLink } from "./SignInLink";
  * Task LU1: on the board and on Messages, an owner's tab asks for the board's
  * change marker every 5 seconds while it is visible (LiveUpdates), so new
  * ideas, votes, comments and messages, and this count, show without a reload.
- * Members and visitors are not affected.
+ * Members and visitors are not affected. Task LU2: liveMarker is the marker
+ * the server read when it drew the page, where the live updates start from.
  */
-export function Header({ board, viewer, unreadMessages = 0 }: { board: Board | null; viewer: ViewerInfo; unreadMessages?: number }) {
+export function Header({
+  board,
+  viewer,
+  unreadMessages = 0,
+  liveMarker = null,
+}: {
+  board: Board | null;
+  viewer: ViewerInfo;
+  unreadMessages?: number;
+  liveMarker?: string | null;
+}) {
   const path = usePathname();
   const onBoard = path === "/";
   const onChangelog = path === "/changelog";
@@ -79,7 +90,7 @@ export function Header({ board, viewer, unreadMessages = 0 }: { board: Board | n
           </form>
         )}
       </div>
-      {viewer.role === "owner" && LIVE_PATHS.includes(path) && <LiveUpdates />}
+      {viewer.role === "owner" && LIVE_PATHS.includes(path) && <LiveUpdates drawnMarker={liveMarker} />}
     </header>
   );
 }

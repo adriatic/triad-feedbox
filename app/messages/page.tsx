@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { LocalDate } from "@/components/LocalDate";
 import { inboxSummary, MESSAGE_WORDS, replyHref } from "@/lib/messages/core";
+import { drawnMarker } from "@/lib/live/data";
 import { getInbox } from "@/lib/messages/data";
 import { getBoard, getViewer } from "@/lib/supabase/data";
 import { MarkButton } from "./MarkButton";
@@ -14,6 +15,8 @@ export default async function MessagesPage() {
   if (!board) redirect("/");
   const viewer = await getViewer(board.id);
   if (viewer.role !== "owner") redirect("/");
+  // Task LU2: the list is never older than the marker the live updates start from.
+  await drawnMarker(board.id);
   const messages = await getInbox(board.id);
   return (
     <main className="page page-narrow-top">

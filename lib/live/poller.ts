@@ -11,8 +11,12 @@
  * The rules:
  * - While the page is visible: ask at once, then 5 seconds after each answer
  *   (never two requests at the same time).
- * - The first answer is only remembered. Every later answer that differs from
- *   the last one calls onChange (the page then refreshes what it shows).
+ * - The marker the page was drawn with (drawnMarker, task LU2) is the first
+ *   one to compare with, so a change made after the page was drawn and before
+ *   its first answer shows at that first answer. Without it (the server could
+ *   not read it), the first answer is only remembered. Every answer that
+ *   differs from the last one calls onChange (the page then refreshes what it
+ *   shows).
  * - While the tab is hidden: no requests. When it is shown again: ask at once.
  * - A failed request is quiet. After FAILURES_BEFORE_PAUSED failures in a row,
  *   onPausedChange(true); at the next answer, onPausedChange(false).
@@ -32,6 +36,8 @@ export interface PollerTimers {
 export interface PollerOptions {
   /** Ask the server for the marker; rejects (throws) when the request fails. */
   fetchMarker: () => Promise<string>;
+  /** The marker the server read when it drew the page (task LU2); null or absent when it could not. */
+  drawnMarker?: string | null;
   /** The marker differs from the last one: refresh what the page shows. */
   onChange: () => void;
   /** Updates paused (true, after several failures in a row) or working again (false). */
@@ -63,7 +69,7 @@ export function createPoller(options: PollerOptions): Poller {
   let running = false;
   let timer: unknown = null;
   let inFlight = false;
-  let last: string | null = null;
+  let last: string | null = options.drawnMarker ?? null;
   let failures = 0;
   let paused = false;
 

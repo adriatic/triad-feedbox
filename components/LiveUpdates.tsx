@@ -22,14 +22,23 @@ async function fetchMarker(): Promise<string> {
  * what is typed in a box and the scroll position. A single failed request
  * shows nothing; after several in a row, one quiet line, gone when they work
  * again.
+ *
+ * Task LU2: drawnMarker is the marker the server read when it drew the page.
+ * The first answer is compared with it, so a change made after the page was
+ * drawn and before the first answer (for example in a tab opened in the
+ * background) shows at that first answer, not only after the next change. Only
+ * the value at mount is used: a refresh draws the page again, but the poller
+ * already holds the latest answer.
  */
-export function LiveUpdates() {
+export function LiveUpdates({ drawnMarker = null }: { drawnMarker?: string | null }) {
   const router = useRouter();
   const [paused, setPaused] = useState(false);
+  const [firstMarker] = useState(drawnMarker);
 
   useEffect(() => {
     const poller = createPoller({
       fetchMarker,
+      drawnMarker: firstMarker,
       onChange: () => router.refresh(),
       onPausedChange: setPaused,
       isVisible: () => document.visibilityState === "visible",
@@ -41,7 +50,7 @@ export function LiveUpdates() {
       document.removeEventListener("visibilitychange", onVisibility);
       poller.stop();
     };
-  }, [router]);
+  }, [router, firstMarker]);
 
   if (!paused) return null;
   return (
