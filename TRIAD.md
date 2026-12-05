@@ -3,9 +3,9 @@
 TRIAD is Tracker-Recorded, Independently Approved Development. The rules in this file hold in every TRIAD project. Places and names that differ by project (folders, accounts, project names, addresses, commands) are in each project's own CLAUDE.md, which Claude Code reads after this file. The rules were moved from Feedbox's CLAUDE.md by task CM1b (2026-12-04), keeping their wording (Nik's decisions CM1-D5 and CM1-D6, 2026-12-03 8:07 PM).
 
 ## Roles
-- **The developer decides.** Every task, merge, publication and change to a hosted service needs the developer's word. The developer carries each task from Claude.ai to Claude Code and each report back, runs every change to a hosted service (SQL, dashboard settings), and tests only what a person must judge. Before anything public or hard to undo, the developer says it first, so it becomes a checked task.
-- **Claude.ai plans and reviews.** It writes each task for Claude Code, reads each report, writes the developer's steps and decisions, and keeps the tracker and the project notes. It never runs anything against a hosted service.
-- **Claude Code builds and reports.** It writes and tests the code, does all git and GitHub work, publishes, and ends every task with a report. It never holds a key to a hosted project and never changes a hosted database.
+- **The developer decides.** Every task, merge, publication and change to a hosted service needs the developer's word. The developer carries each task from Claude.ai to Claude Code and each report back, runs every change to a hosted database or a dashboard setting, and tests only what a person must judge. Before anything public or hard to undo, the developer says it first, so it becomes a checked task.
+- **Claude.ai plans and reviews.** It writes each task for Claude Code, reads each report, checks the steps and decisions Claude Code proposes and gives the developer the final ones, and keeps the tracker and the project notes. It never runs anything against a hosted service.
+- **Claude Code builds and reports.** It writes and tests the code, does all git and GitHub work, publishes, and ends every task with a report that proposes the developer's steps and decisions. It never holds a key to a hosted database project (for Feedbox, Supabase) and never changes a hosted database.
 - **The tracker records.** Every task, report, decision and defect is written there with its time; nothing that must last lives only in a chat.
 
 ## Keys and passwords
@@ -41,4 +41,4 @@ Every query Nik runs is written, tested and reviewed like any other code. Nik ne
 ## Publishing is Claude Code's work too
 - The writing stays in Obsidian, where Nik and Claude.ai write each article, and the Obsidian file is the source of truth.
 - Putting it on dev.to is Claude Code's job, through the dev.to API: Claude Code creates each new draft and changes existing ones; nothing is pasted by hand.
-- The developer's only part is copying a new draft's preview address once, because the API does not give it.
+- Besides giving the word to publish, the developer's only part is copying a new draft's preview address once, because the API does not give it.
