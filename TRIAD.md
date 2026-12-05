@@ -2,6 +2,12 @@
 
 TRIAD is Tracker-Recorded, Independently Approved Development. The rules in this file hold in every TRIAD project. Places and names that differ by project (folders, accounts, project names, addresses, commands) are in each project's own CLAUDE.md, which Claude Code reads after this file. The rules were moved from Feedbox's CLAUDE.md by task CM1b (2026-12-04), keeping their wording (Nik's decisions CM1-D5 and CM1-D6, 2026-12-03 8:07 PM).
 
+## Roles
+- **The developer decides.** Every task, merge, publication and change to a hosted service needs the developer's word. The developer carries each task from Claude.ai to Claude Code and each report back, runs every change to a hosted service (SQL, dashboard settings), and tests only what a person must judge. Before anything public or hard to undo, the developer says it first, so it becomes a checked task.
+- **Claude.ai plans and reviews.** It writes each task for Claude Code, reads each report, writes the developer's steps and decisions, and keeps the tracker and the project notes. It never runs anything against a hosted service.
+- **Claude Code builds and reports.** It writes and tests the code, does all git and GitHub work, publishes, and ends every task with a report. It never holds a key to a hosted project and never changes a hosted database.
+- **The tracker records.** Every task, report, decision and defect is written there with its time; nothing that must last lives only in a chat.
+
 ## Keys and passwords
 - **Never print, copy or move a token.** Never run `gh auth token`, never use `--show-token`, never echo `GH_TOKEN`. Never open key or environment files; refer to them by name only. Do not look for other credentials.
 
