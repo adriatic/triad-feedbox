@@ -22,13 +22,13 @@ Settings, Environment Variables. Each is type **Config** (not secret: the two `N
 | Other Vercel setting | Value | Checked |
 |---|---|---|
 | Deployment Protection, Vercel Authentication | Standard Protection (Previews need a Vercel sign-in; Production is public) | set in Setup (F1, step C6); seen working 2026-11-15 (a Preview answers 302 to Vercel's sign-in) |
-| Deployment Protection, Protection Bypass for Automation (task P1a) | **SECRET**: one bypass secret for the project, used only by `.github/workflows/preview-visitor.yml`. It lives in Vercel (Vercel also gives it to deployments as `VERCEL_AUTOMATION_BYPASS_SECRET`) and in the GitHub Actions secret below; nowhere else | not created yet: Nik creates it in the next task (P1b); Claude Code then copies it into GitHub from the clipboard, never printed |
+| Deployment Protection, Protection Bypass for Automation (task P1a) | **SECRET**: one bypass secret for the project, used only by `.github/workflows/preview-visitor.yml`. It lives in Vercel (Vercel also gives it to deployments as `VERCEL_AUTOMATION_BYPASS_SECRET`) and in the GitHub Actions secret below; nowhere else | created by Nik on 2026-12-05 (task P1b); Claude Code set it in GitHub from the clipboard at 9:16 PM Pacific (task P1d), never printed |
 
 ### GitHub (repository `adriatic/triad-feedbox`)
 
 | Setting | Value | Checked |
 |---|---|---|
-| Settings, Secrets and variables, Actions: repository secret `VERCEL_AUTOMATION_BYPASS_SECRET` (task P1a) | **SECRET**: the Vercel bypass secret above, read only by the step "Read the Preview as a visitor" of `.github/workflows/preview-visitor.yml`. `ci.yml` reads no secret | not set yet (task P1b); `gh secret list` shows its name and date only |
+| Settings, Secrets and variables, Actions: repository secret `VERCEL_AUTOMATION_BYPASS_SECRET` (task P1a) | **SECRET**: the Vercel bypass secret above, read only by the step "Read the Preview as a visitor" of `.github/workflows/preview-visitor.yml`. `ci.yml` reads no secret | set on 2026-12-05 at 9:16 PM Pacific from a real copy (task P1d), after the 7:57 PM attempt (task P1b) had set other text from the clipboard; `gh secret list` shows its name and date only |
 | The status "Preview visitor check" | posted by `preview-visitor.yml` on the head commit of each pull request from this repository, once Vercel marks its Preview ready (task P1c); **not** a required check of the ruleset on `main` (CLAUDE.md, "The ruleset on `main`") | task P1a; started on each pull request since task P1c |
 
 ### Supabase (organisation TRIAD)
