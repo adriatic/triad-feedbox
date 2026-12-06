@@ -29,7 +29,7 @@ Settings, Environment Variables. Each is type **Config** (not secret: the two `N
 | Setting | Value | Checked |
 |---|---|---|
 | Settings, Secrets and variables, Actions: repository secret `VERCEL_AUTOMATION_BYPASS_SECRET` (task P1a) | **SECRET**: the Vercel bypass secret above, read only by the step "Read the Preview as a visitor" of `.github/workflows/preview-visitor.yml`. `ci.yml` reads no secret | not set yet (task P1b); `gh secret list` shows its name and date only |
-| The status "Preview visitor check" | posted by `preview-visitor.yml`; **not** a required check of the ruleset on `main` (CLAUDE.md, "The ruleset on `main`") | task P1a |
+| The status "Preview visitor check" | posted by `preview-visitor.yml` on the head commit of each pull request from this repository, once Vercel marks its Preview ready (task P1c); **not** a required check of the ruleset on `main` (CLAUDE.md, "The ruleset on `main`") | task P1a; started on each pull request since task P1c |
 
 ### Supabase (organisation TRIAD)
 #### Sign-in by email (both projects)
