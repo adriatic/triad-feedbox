@@ -1,0 +1,155 @@
+# P1a: a visitor-only check of each pull request's hosted Preview (design:
+# summary-task-P1.md, "Proposed design"). It reads the board, tabs, search, one
+# idea and the changelog with Playwright, as a visitor, and writes nothing.
+#
+# - Started by Vercel's repository_dispatch event vercel.deployment.success,
+#   which carries the deployment's own address and commit. GitHub runs it only
+#   from the workflow file on main (the default branch).
+# - Runs only for a commit that is the head of an open pull request from this
+#   repository; otherwise it ends at once and posts nothing.
+# - Posts the commit status "Preview visitor check" (pending, then success,
+#   failure or error). It is NOT a required check of the ruleset on main.
+# - The bypass secret VERCEL_AUTOMATION_BYPASS_SECRET reaches only the test
+#   step's environment; the spec sends it as a header to the Preview's own
+#   origin, never in an address. No trace, HAR or video is recorded.
+# - Values from the event reach scripts only through env, never through ${{ }}
+#   inside a script.
+name: Preview visitor check
+
+on:
+  repository_dispatch:
+    types: [vercel.deployment.success]
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "The Preview's own address (https://<name>.vercel.app)"
+        required: true
+        type: string
+      sha:
+        description: "The commit it was built from (40 characters)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  statuses: write
+  pull-requests: read
+
+concurrency:
+  group: preview-visitor-${{ github.event.client_payload.git.ref || inputs.sha }}
+  cancel-in-progress: true
+
+jobs:
+  visitor:
+    name: Preview visitor check
+    if: github.event_name == 'workflow_dispatch' || github.event.client_payload.environment == 'preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      EVENT_URL: ${{ github.event.client_payload.url || inputs.url }}
+      EVENT_SHA: ${{ github.event.client_payload.git.sha || inputs.sha }}
+      CONTEXT: Preview visitor check
+    steps:
+      - name: Only the head of an open pull request from this repository
+        id: pr
+        run: |
+          set -euo pipefail
+          if ! [[ "$EVENT_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Not a commit: the event's sha is not 40 hexadecimal characters."; exit 1
+          fi
+          url="$EVENT_URL"
+          [[ "$url" == https://* ]] || url="https://$url"
+          url="${url%/}"
+          if ! [[ "$url" =~ ^https://[a-z0-9-]+\.vercel\.app$ ]]; then
+            echo "::error::Not a Vercel deployment address: $url"; exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "sha=$EVENT_SHA" >> "$GITHUB_OUTPUT"
+          pulls=$(gh api "repos/$REPO/commits/$EVENT_SHA/pulls")
+          pr=$(jq -c --arg sha "$EVENT_SHA" '[.[] | select(.state == "open" and .head.sha == $sha)][0] // empty' <<<"$pulls")
+          if [ -z "$pr" ]; then
+            echo "Skipped: no open pull request has $EVENT_SHA as its head."
+            echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          number=$(jq -r .number <<<"$pr")
+          from=$(jq -r '.head.repo.full_name // ""' <<<"$pr")
+          if [ "$from" != "$REPO" ]; then
+            echo "Skipped: pull request #$number comes from a fork ($from); this job holds a secret and does not run for forks."
+            echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "Pull request #$number, commit $EVENT_SHA, Preview $url"
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
+      - name: Status pending
+        if: steps.pr.outputs.run == 'true'
+        env:
+          SHA: ${{ steps.pr.outputs.sha }}
+        run: |
+          gh api -X POST "repos/$REPO/statuses/$SHA" -f state=pending -f context="$CONTEXT" \
+            -f description="Reading the Preview as a visitor" -f target_url="$RUN_URL" --silent
+
+      - uses: actions/checkout@v5
+        if: steps.pr.outputs.run == 'true'
+        with:
+          ref: ${{ steps.pr.outputs.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        if: steps.pr.outputs.run == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - if: steps.pr.outputs.run == 'true'
+        run: npm ci
+
+      - if: steps.pr.outputs.run == 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Read the Preview as a visitor
+        id: visit
+        if: steps.pr.outputs.run == 'true'
+        env:
+          PREVIEW_URL: ${{ steps.pr.outputs.url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: npx playwright test -c playwright.preview.config.ts
+
+      - name: Status success, failure or error
+        if: always() && steps.pr.outputs.run == 'true'
+        env:
+          SHA: ${{ steps.pr.outputs.sha }}
+          OUTCOME: ${{ steps.visit.outcome }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          set -uo pipefail
+          if [ "$OUTCOME" = "success" ]; then
+            state=success; description="Board, tabs, search, an idea and the changelog read as a visitor"
+          elif [ "$OUTCOME" = "failure" ]; then
+            state=failure
+            # The first failed check, in one line: "<check>: <first line of its error>".
+            description=$(jq -r '
+              [.. | objects | select(has("specs")) | .specs[] | . as $s | .tests[] | .results[-1]? // empty
+                | select(.status == "failed" or .status == "timedOut")
+                | "\($s.title): \((.error.message // "failed") | split("\n")[0])"][0] // "The visitor check failed"
+              ' preview-results/report.json 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')
+            [ -n "$description" ] || description="The visitor check failed"
+            case "$description" in *"Vercel's sign-in"*) description="Preview is behind Vercel's sign-in: the bypass secret is missing or revoked";; esac
+          elif [ "$JOB_STATUS" = "cancelled" ]; then
+            state=error; description="Cancelled: a newer Preview of this branch is being checked, or the 12-minute limit passed"
+          else
+            state=error; description="The check could not run (setup failed); see the run"
+          fi
+          description="${description:0:140}"
+          echo "$state: $description"
+          gh api -X POST "repos/$REPO/statuses/$SHA" -f state="$state" -f context="$CONTEXT" \
+            -f description="$description" -f target_url="$RUN_URL" --silent
+
+      - if: failure() && steps.visit.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-visitor-screenshots
+          path: preview-results/artifacts/
+          retention-days: 7
