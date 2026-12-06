@@ -246,14 +246,14 @@ isOneToOne: false
                   ]
                 },"messages": {
                   Row: {
-                    "author_id": string,"board_id": string,"body": string,"created_at": string,"id": number,"read_at": string | null
+                    "author_id": string,"board_id": string,"body": string,"client_key": string | null,"created_at": string,"id": number,"read_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string,"board_id": string,"body": string,"created_at"?: string,"id"?: never,"read_at"?: string | null
+                    "author_id"?: string,"board_id": string,"body": string,"client_key"?: string | null,"created_at"?: string,"id"?: never,"read_at"?: string | null
                   }
                   Update: {
-                    "author_id"?: string,"board_id"?: string,"body"?: string,"created_at"?: string,"id"?: never,"read_at"?: string | null
+                    "author_id"?: string,"board_id"?: string,"body"?: string,"client_key"?: string | null,"created_at"?: string,"id"?: never,"read_at"?: string | null
                   }
                   Relationships: [
                     {

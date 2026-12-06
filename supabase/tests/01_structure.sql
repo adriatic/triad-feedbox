@@ -62,7 +62,8 @@ select results_eq(
        ('authenticated', 'changelog_items', 'UPDATE', 'note,position'),
        ('authenticated', 'comments', 'INSERT', 'body,idea_id'),
        ('authenticated', 'ideas', 'INSERT', 'board_id,body,title'),
-       ('authenticated', 'messages', 'INSERT', 'board_id,body'),
+       -- client_key: task OSF3 (a message sent twice is stored once).
+       ('authenticated', 'messages', 'INSERT', 'board_id,body,client_key'),
        ('authenticated', 'profiles', 'UPDATE', 'display_name'),
        ('authenticated', 'votes', 'INSERT', 'idea_id') $$,
   'writes are granted column by column, and only these columns');

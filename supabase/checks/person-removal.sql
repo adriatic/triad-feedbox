@@ -1,4 +1,4 @@
--- supabase/checks/person-removal.sql | 204 lines | last line: -- end of person-removal.sql
+-- supabase/checks/person-removal.sql | 206 lines | last line: -- end of person-removal.sql
 -- =============================================================================
 -- READ-ONLY check (task F6). Changes nothing: one SELECT.
 -- THIS FILE IS THE TEMPLATE: it always FAILs as it is. For one request, a task
@@ -162,10 +162,12 @@ checks (n, check_name, ok, detail) as (
               then format('this project has no project marker (triad.project). This check is for %s.', (select for_project from request))
               else format('this project is marked %s; this check is for %s.', (select name from project), (select for_project from request)) end
   union all
-  select 2, 'migrations', a.md5 = 'f48a2386ba60d5b8353cc684891bdc25',
+  select 2, 'migrations', a.md5 in ('f48a2386ba60d5b8353cc684891bdc25', 'a01d78c29d5444433731cd96ae51e616'),
          case when a.md5 = 'f48a2386ba60d5b8353cc684891bdc25'
               then 'the Feedbox v1, O2, F6a and CT1 migrations are present and unchanged (fingerprint f48a2386ba60d5b8353cc684891bdc25).'
-              else format('the database does not match the Feedbox v1, O2, F6a and CT1 migrations (fingerprint %s, expected f48a2386ba60d5b8353cc684891bdc25).', a.md5) end
+              when a.md5 = 'a01d78c29d5444433731cd96ae51e616'
+              then 'the Feedbox v1, O2, F6a, CT1 and OSF3 migrations are present and unchanged (fingerprint a01d78c29d5444433731cd96ae51e616).'
+              else format('the database does not match the Feedbox v1, O2, F6a and CT1 migrations, with or without OSF3 (fingerprint %s, expected f48a2386ba60d5b8353cc684891bdc25 or a01d78c29d5444433731cd96ae51e616).', a.md5) end
   from mig_all a
   union all
   select 3, 'person removed', coalesce((select users = 0 from person), false),

@@ -1,6 +1,6 @@
 "use server";
 import { getBoard } from "@/lib/supabase/data";
-import { sendMessage } from "@/lib/messages/data";
+import { messageKey, sendMessage } from "@/lib/messages/data";
 
 export type ContactState = { status: "idle" } | { status: "sent"; at: number } | { status: "error"; message: string; body: string };
 
@@ -13,7 +13,8 @@ export async function sendToOwner(_prev: ContactState, form: FormData): Promise<
   const raw = String(form.get("body") ?? "");
   const board = await getBoard();
   if (!board) return { status: "error", message: "This board does not exist.", body: raw };
-  const result = await sendMessage(board.id, raw);
+  // Task OSF3: the form's key for this message, so that a retry is stored once.
+  const result = await sendMessage(board.id, raw, messageKey(form.get("client_key")));
   if (!result.ok) return { status: "error", message: result.reason, body: raw };
   return { status: "sent", at: Date.now() };
 }

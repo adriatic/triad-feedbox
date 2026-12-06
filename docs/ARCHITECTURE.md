@@ -2,11 +2,12 @@
 
 How the parts of Feedbox connect, written from the code at commit `1a13023` (tag `f5`, task A1).
 
-Every statement names the file it comes from, so it can be checked line by line. Line numbers refer to `1a13023`, except in the parts updated by task O2 (the Owner mark for everyone), task F6 (the owner tools and the changelog editor), task CT1 (contact the owner) and tasks LU1 and LU2 (live updates for owners), which name files and functions instead, or the lines of their own migration. Four short names are used throughout:
+Every statement names the file it comes from, so it can be checked line by line. Line numbers refer to `1a13023`, except in the parts updated by task O2 (the Owner mark for everyone), task F6 (the owner tools and the changelog editor), task CT1 (contact the owner) and tasks LU1 and LU2 (live updates for owners), which name files and functions instead, or the lines of their own migration. Five short names are used throughout:
 
 - **the migration** means `supabase/migrations/20261113000000_feedbox_v1.sql`, the Feedbox v1 migration;
 - **the O2 migration** means `supabase/migrations/20261118000000_board_owner_ids.sql` (task O2, decision F5-D1);
 - **the CT1 migration** means `supabase/migrations/20261119120000_messages.sql` (task CT1, messages to the owner);
+- **the OSF3 migration** means `supabase/migrations/20261206130000_message_key.sql` (task OSF3, a message sent twice is stored once);
 - **data.ts** means `lib/supabase/data.ts`.
 
 If this file and the code disagree, the code is right and this file has a fault. CLAUDE.md requires every task that changes how the parts connect to update this file in the same pull request.
@@ -505,11 +506,18 @@ Task CT1 built "Contact the owner" as a small part with plain, general names, be
 | Layer | File | What it holds |
 |---|---|---|
 | Database | `supabase/migrations/20261119120000_messages.sql` | The table `messages`; RLS (`messages_insert_own`, `messages_read_owner`); the owner functions `board_messages(board)` and `set_message_read(message, read)`; the rate limit kind "message" (trigger `messages_rate_limit`) |
+| Database | `supabase/migrations/20261206130000_message_key.sql` (task OSF3) | The column `messages.client_key` (uuid, may be empty) and the unique index `messages_author_client_key_idx` on (author_id, client_key) for rows with a key; signed-in people may write the column |
 | Rules and words | `lib/messages/core.ts` (tests: `lib/messages/core.test.ts`) | `MESSAGE_MAX` (2000), `MESSAGES_PER_HOUR` (5), `checkMessage` and `cleanMessage` (trim, 1 to 2000 characters as a person counts them), `messageCounter`, `inboxLabel` ("Messages (2)"), `inboxSummary`, `replyHref` (a `mailto:` link), and every sentence on the screens (`MESSAGE_WORDS`). Pure TypeScript, no Supabase or Next.js import |
 | Server | `lib/messages/data.ts` | `sendMessage`, `countUnread`, `getInbox`, `setMessageRead`, each through the Supabase server client with the person's own session |
 | Screens | `app/contact/page.tsx`, `app/contact/ContactForm.tsx`, `app/contact/actions.ts`; `app/messages/page.tsx`, `app/messages/MarkButton.tsx`, `app/messages/actions.ts` | The two pages and their server actions |
 | Wiring | `components/Footer.tsx` (the link), `components/Header.tsx` and `app/layout.tsx` (the count for owners), `app/globals.css` (section "Contact the owner and Messages") | The only places the rest of the app knows about the part |
-| Tests | `supabase/tests/13_messages.sql`, `e2e/messages.spec.ts`, the checks `supabase/checks/<project>-messages.sql` and their cases in `scripts/test-sql-checks.sh` | |
+| Tests | `supabase/tests/13_messages.sql`, `supabase/tests/14_message_key.sql`, `lib/messages/data.test.ts`, `e2e/messages.spec.ts`, the checks `supabase/checks/<project>-messages.sql` and `<project>-message-key[-before].sql` and their cases in `scripts/test-sql-checks.sh` | |
+
+**A message sent twice is stored once (task OSF3).** The form (`app/contact/ContactForm.tsx`) lets a person send again when no answer came within 10 seconds (task MW1c). If the first send did reach the database, that retry used to store a second copy (shown in task OSF1).
+- When Send is pressed, the form makes a key (`crypto.randomUUID()`) and puts it in the hidden field `client_key`; it keeps the same key for every retry of the same text. A changed text is a new message with a new key, and after "sent" the next message gets a new key.
+- `sendMessage` (`lib/messages/data.ts`) inserts the key. The database refuses the same key twice from one person (23505 on `messages_author_client_key_idx`), and `sendMessage` reports that as sent, because the message is stored. Every other error is reported as before.
+- A form sent before the page's script has started carries no key and is stored as before. On a database without the column (the OSF3 migration not applied yet), PostgREST answers `PGRST204`, and `sendMessage` sends again without the key; so the app works before and after the migration.
+- The rate-limit trigger runs before the unique index: a refused retry is not counted, but a retry of a person's fifth message in the hour meets the limit first ("You are posting quickly…"); the message itself is stored once (`supabase/tests/14_message_key.sql`, section 5).
 
 **What it needs from the app around it:**
 
