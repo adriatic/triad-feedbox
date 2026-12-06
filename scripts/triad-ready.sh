@@ -35,7 +35,7 @@
 #   TRIAD_DOCKER_CMD       Docker command (default: docker)
 #   TRIAD_GH               GitHub CLI program (default ~/gh-cli)
 #   TRIAD_MAIN_BRANCH      main branch (default main)
-#   TRIAD_REPORTS_BRANCH   reports branch (default cc-reports)
+#   TRIAD_REPORTS_REPO     private reports repository (default adriatic/triad-reports)
 #   TRIAD_REQUIRED_CHECKS  required checks on main (default "lint typecheck unit db e2e Vercel")
 #   TRIAD_PROD_URL         Production address (default https://triad-feedbox-delta.vercel.app)
 #   TRIAD_PREVIEW_REF      feedbox-preview project ID (default qrbeiveyomidfafivuta)
@@ -60,7 +60,7 @@ VAULT_DIR="${TRIAD_VAULT_DIR:-$HOME_DIR/Obsidian/pact-web}"
 DOCKER_CMD="${TRIAD_DOCKER_CMD:-docker}"
 GH="${TRIAD_GH:-$HOME_DIR/gh-cli}"
 MAIN_BRANCH="${TRIAD_MAIN_BRANCH:-main}"
-REPORTS_BRANCH="${TRIAD_REPORTS_BRANCH:-cc-reports}"
+REPORTS_REPO="${TRIAD_REPORTS_REPO:-adriatic/triad-reports}"
 REQUIRED_CHECKS="${TRIAD_REQUIRED_CHECKS:-lint typecheck unit db e2e Vercel}"
 PROD_URL="${TRIAD_PROD_URL:-https://triad-feedbox-delta.vercel.app}"
 PREVIEW_REF="${TRIAD_PREVIEW_REF:-qrbeiveyomidfafivuta}"
@@ -187,8 +187,8 @@ else
 fi
 
 # --- 8. Reports folder ----------------------------------------------------------------------
-# Today it is a plain folder (not a git clone): Claude Code writes each report
-# there and commits a copy to the cc-reports branch from a temporary worktree.
+# It is the working copy of the private reports repository (check 13, task REP2):
+# Claude Code writes each report there, then commits and pushes it from there.
 # The design inputs live in its subfolder feedbox-inputs.
 if [ ! -d "$REPORTS_DIR" ]; then
   fail "Reports folder" "$REPORTS_DIR does not exist. Tell Claude Code and Claude.ai; do not create it by hand."
@@ -240,13 +240,25 @@ else
   fail "git over SSH" "the project folder cannot read branch $MAIN_BRANCH from GitHub over SSH (no network, or the SSH key is not loaded). Check the network, then tell Claude Code."
 fi
 
-# --- 13. cc-reports branch -------------------------------------------------------------------------
+# --- 13. Reports repository (task REP2) ---------------------------------------------------------
+# The reports live in the PRIVATE repository $REPORTS_REPO (since task REP1),
+# and the reports folder is its working copy: its origin must point there.
 if [ "$GH_OK" != 1 ]; then
-  fail "Reports branch" "$NEED_GH"
-elif gh_read api "repos/$REPO/branches/$REPORTS_BRANCH" --jq .commit.sha && [ -n "$(head -n 1 "$TMP_OUT")" ]; then
-  pass "Reports branch" "$REPORTS_BRANCH exists on GitHub (latest commit $(head -c 7 "$TMP_OUT"))."
+  fail "Reports repository" "$NEED_GH"
+elif ! gh_read api "repos/$REPORTS_REPO" --jq .private; then
+  fail "Reports repository" "$REPORTS_REPO was not found on GitHub, so Claude.ai cannot read the reports there. Tell Claude Code."
+elif [ "$(head -n 1 "$TMP_OUT")" != "true" ]; then
+  fail "Reports repository" "$REPORTS_REPO is PUBLIC; the reports must be private. Tell Claude Code and Claude.ai at once."
 else
-  fail "Reports branch" "branch $REPORTS_BRANCH was not found on GitHub, so Claude.ai cannot read the reports there. Tell Claude Code."
+  REPORTS_ORIGIN="$(git -C "$REPORTS_DIR" remote get-url origin 2>/dev/null)"
+  case "$REPORTS_ORIGIN" in
+    *"github.com:$REPORTS_REPO.git" | *"github.com/$REPORTS_REPO.git" | *"github.com:$REPORTS_REPO" | *"github.com/$REPORTS_REPO")
+      pass "Reports repository" "$REPORTS_REPO exists and is private; the reports folder pushes to it." ;;
+    "")
+      fail "Reports repository" "$REPORTS_REPO exists and is private, but the reports folder is not its working copy (no git origin), so reports cannot be pushed. Tell Claude Code." ;;
+    *)
+      fail "Reports repository" "the reports folder's origin is $REPORTS_ORIGIN, not $REPORTS_REPO. Tell Claude Code." ;;
+  esac
 fi
 
 # --- 14. Required checks on main (extra: from CLAUDE.md, "The ruleset on main"; the ruleset since M5) ------------

@@ -137,7 +137,7 @@ Source: docs/dashboard-settings.md, "Vercel". The values themselves live only in
   - **Shows** the commit status `Preview visitor check` (pending, then success, failure or error, with the first failed check in one line). It is **not** a required check.
   - **Reaches the Preview** past Vercel's sign-in with the bypass secret `VERCEL_AUTOMATION_BYPASS_SECRET` (see 4), sent as the header `x-vercel-protection-bypass` only to the Preview's own origin. No trace, HAR or video is recorded, since a trace keeps request headers.
   - **Proved before it reaches a Preview:** the same spec runs in CI's `e2e` job against the local app with the Lumen seed (Playwright project `preview-visitor-local`). Its checks expect no count or order from the seed, since the Preview's data has changed since.
-- **Reports:** the branch `cc-reports` holds the task reports. It is never merged into `main` (TRIAD.md, "Reports").
+- **Reports:** the task reports live in the private repository `adriatic/triad-reports`, not in this repository (task REP1; the public branch `cc-reports` was deleted in task REP2). The reports folder on the Mac is its working copy (TRIAD.md, "Reports").
 
 ### 1.7 The local setup (Nik's Mac and the CI runner)
 

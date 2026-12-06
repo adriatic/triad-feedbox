@@ -29,10 +29,9 @@ Every query Nik runs is written, tested and reviewed like any other code. Nik ne
 - Why: in task M16 a background wait loop never started, and Claude Code sat idle until Nik noticed.
 
 ## Reports
-- Every task ends with a report, with the file name the task gives (`summary-task-<id>….md`), in the project's reports folder (its CLAUDE.md names it), also committed to the branch `cc-reports` of the project's repository (file at the branch root) and pushed.
+- Every task ends with a report, with the file name the task gives (`summary-task-<id>….md`), in the project's reports folder (its CLAUDE.md names it). The folder is the working copy of the project's private reports repository (its CLAUDE.md names that too): commit the report there (file at the root) and push it.
 - Form: first the results, links, check names and commit hashes. Then "Steps for Nik", only for what only a person can judge: each step with its code (`<task>-1`, `<task>-2`, …) and a Result line; at most two windows and five steps; never watching windows for changes or searching dense pages. Say plainly when none are needed. Then "Decisions for Nik", in their own section at the end, each saying plainly "your decision" with a recommendation.
-- Before pushing, search the report for unfilled placeholders or missing items and fix them; push it once. The closing message in the terminal gives the `cc-reports` commit hash.
-- `cc-reports` is never merged into `main`. Use a separate worktree or `git switch`; never mix report commits into a task branch.
+- Before pushing, search the report for unfilled placeholders or missing items and fix them; push it once. The closing message in the terminal gives the reports repository's commit hash.
 - **Steps check links by clicking (Nik, F5d-3, 2026-11-17):** a step checks what a link does by clicking it, never by Chrome's hover address box, which did not show on Nik's Mac.
 
 ## Dashboard settings
