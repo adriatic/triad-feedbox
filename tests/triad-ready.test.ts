@@ -50,8 +50,18 @@ describe("scripts/triad-ready.sh", () => {
     expect([...names]).toHaveLength(19);
     expect(names).toContain("Supabase feedbox-preview");
     expect(names).toContain("Supabase feedbox-prod");
+    // Task REP2: the reports live in a private repository, not on a branch.
+    expect(names).toContain("Reports repository");
+    expect(names).not.toContain("Reports branch");
     expect(code).toContain('PROD_REF="${TRIAD_PROD_REF:-imlitxtkpvrcmijgdsrw}"');
     expect(code).toContain('PREVIEW_REF="${TRIAD_PREVIEW_REF:-qrbeiveyomidfafivuta}"');
+  });
+
+  it("checks that the reports repository is private and is the reports folder's origin (task REP2)", () => {
+    expect(code).toContain('REPORTS_REPO="${TRIAD_REPORTS_REPO:-adriatic/triad-reports}"');
+    expect(code).toContain('gh_read api "repos/$REPORTS_REPO" --jq .private');
+    expect(code).toContain('git -C "$REPORTS_DIR" remote get-url origin');
+    expect(text).not.toContain("cc-reports");
   });
 
   it("gives every network check a time limit", () => {

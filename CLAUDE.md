@@ -7,7 +7,7 @@ Only what the repository cannot show. What the code, `package.json`, `README.md`
 ## Where things are
 - Local folder on Nik's Mac: `/Users/nikolajivancic/Work/triad-feedbox`
 - Reports and task texts: `/Users/nikolajivancic/CC reports and tasks/`; design inputs: its `feedbox-inputs/` (also copied into `design/`)
-- Reports branch: `cc-reports` of `adriatic/triad-feedbox` (not the repository `adriatic/cc-reports`)
+- Reports repository: the private `adriatic/triad-reports` (not `adriatic/cc-reports`, which is pact-web's); the reports folder is its working copy
 - Vercel project `triad-feedbox`, team `nikolaj-ivancics-projects`. Supabase: organisation TRIAD (Pro plan), projects `feedbox-preview` and `feedbox-prod`, region Americas
 
 Feedbox is the worked example for an article about TRIAD (Tracker-Recorded, Independently Approved Development). Keep everything generic. Nothing from pact-web goes in this repository.
