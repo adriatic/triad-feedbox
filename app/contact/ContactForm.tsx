@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { MESSAGE_MAX, MESSAGE_WORDS, messageCounter, messageLength } from "@/lib/messages/core";
 import { ANSWER_TIME_LIMIT_MS } from "@/lib/feedbox";
 import { sendToOwner, type ContactState } from "./actions";
@@ -10,6 +10,12 @@ import { sendToOwner, type ContactState } from "./actions";
  * Task MW1c: a message with no answer within the time limit (about 10 s)
  * says so in words, keeps the text in the box and makes Send usable again.
  * If the answer comes later, it still shows (the box empties on "sent").
+ *
+ * Task OSF3: each message carries a key the browser makes
+ * (crypto.randomUUID()) when Send is pressed, in the hidden field client_key.
+ * Every retry of the same text sends the same key, so the database stores the
+ * message once. A changed text is a new message with a new key. After "sent"
+ * the box is drawn again, and the next message gets a new key.
  */
 export function ContactForm() {
   const [state, action, pending] = useActionState<ContactState, FormData>(sendToOwner, { status: "idle" });
@@ -41,9 +47,21 @@ function MessageBox({
   onSend: () => void;
 }) {
   const [text, setText] = useState(state.status === "error" ? state.body : "");
+  // The key is made when Send is pressed, in the browser only: React reads the
+  // form's fields after onSubmit, so the hidden field holds it by then. A form
+  // sent before the page's script has started carries no key and is stored as
+  // before OSF3.
+  const keyField = useRef<HTMLInputElement>(null);
+  const sentWith = useRef<{ text: string; key: string } | null>(null);
+  function submitted() {
+    if (sentWith.current?.text !== text) sentWith.current = { text, key: crypto.randomUUID() };
+    if (keyField.current) keyField.current.value = sentWith.current.key;
+    onSend();
+  }
   const over = messageLength(text) > MESSAGE_MAX;
   return (
-    <form action={action} onSubmit={onSend} className="card contact-form">
+    <form action={action} onSubmit={submitted} className="card contact-form">
+      <input ref={keyField} type="hidden" name="client_key" defaultValue="" />
       <label htmlFor="message-body" className="label">
         {MESSAGE_WORDS.label}
       </label>

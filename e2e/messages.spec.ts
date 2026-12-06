@@ -5,7 +5,8 @@
 // sender's name and email, and marks it read and unread. A member and a
 // visitor never reach /messages. The test people go at the end, and their
 // messages with them.
-import type { Browser, BrowserContext } from "@playwright/test";
+import type { Browser, BrowserContext, Route } from "@playwright/test";
+import { MESSAGE_WORDS } from "@/lib/messages/core";
 import { admin, boardId, people, signIn, userId, viewerState } from "./helpers";
 import { expect, test, type Page } from "./fixtures";
 
@@ -121,6 +122,73 @@ test("a member sends a message: counter, what the owner sees, sent, errors in wo
   await expect(contactForm(page).getByRole("alert")).toHaveText("You are posting quickly. Try again in a few minutes.");
   await expect(page.getByLabel("Your message")).toHaveValue("One more.");
   await admin.from("messages").delete().like("body", `E2E filler ${RUN} %`).throwOnError();
+  await context.close();
+});
+
+test("a Send whose answer is late, then Send again: the message is stored once, and a changed text is a new message (task OSF3)", async ({ browser, baseURL }) => {
+  // Task OSF1 showed this stored the message twice. The first Send reaches the
+  // server and is stored, but its answer is held past the 10-second limit; the
+  // page says it has not got through and lets the person send again.
+  test.setTimeout(90_000);
+  const email = who.email("retry");
+  const context = await browser.newContext({ baseURL });
+  const page = await context.newPage();
+  await signIn(page, baseURL!, email, "E2E Retry Sender");
+  const sender = await userId(email);
+  const body = `E2E retry ${RUN}: sent once.`;
+  const storedRows = async () =>
+    (await admin.from("messages").select("body, client_key").eq("author_id", sender).order("id").throwOnError()).data ?? [];
+
+  await page.goto("/contact");
+  await page.waitForLoadState("load");
+  let posts = 0;
+  let releaseFirst: (() => void) | null = null;
+  await page.route(
+    (url) => url.pathname === "/contact",
+    async (route: Route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      posts += 1;
+      if (posts === 1) {
+        const response = await route.fetch(); // the server stores it
+        await new Promise<void>((resolve) => (releaseFirst = resolve));
+        await route.fulfill({ response }).catch(() => undefined);
+        return;
+      }
+      await route.continue();
+    },
+  );
+
+  const form = contactForm(page);
+  await form.getByLabel("Your message").fill(body);
+  await form.getByRole("button", { name: "Send message" }).click();
+  await expect(form.getByRole("alert")).toHaveText(MESSAGE_WORDS.notSent, { timeout: 15_000 });
+  await expect(form.getByLabel("Your message")).toHaveValue(body);
+  expect(await storedRows()).toHaveLength(1);
+
+  // The person does what the page invites: Send again, with the same text. Then the first answer comes through.
+  await form.getByRole("button", { name: "Send message" }).click();
+  releaseFirst!();
+  await expect(form.getByRole("status")).toHaveText(MESSAGE_WORDS.sent, { timeout: 15_000 });
+  await expect(form.getByLabel("Your message")).toHaveValue("");
+  await expect.poll(() => posts, { timeout: 15_000 }).toBe(2);
+  // The second POST has been answered too (the database refused it as a duplicate, which counts as sent).
+  await expect(form.getByRole("alert")).toHaveCount(0);
+  const once = await storedRows();
+  expect(once.map((r) => r.body)).toEqual([body]);
+  expect(once[0]!.client_key).toMatch(/^[0-9a-f-]{36}$/);
+
+  // The next message, a new text, is a new message with a new key.
+  const next = `E2E retry ${RUN}: the next one.`;
+  await form.getByLabel("Your message").fill(next);
+  await form.getByRole("button", { name: "Send message" }).click();
+  // "Sent" is still shown from the first message, so wait for the database itself.
+  await expect.poll(async () => (await storedRows()).length, { timeout: 15_000 }).toBe(2);
+  await expect(form.getByLabel("Your message")).toHaveValue("");
+  const both = await storedRows();
+  expect(both.map((r) => r.body)).toEqual([body, next]);
+  expect(both[1]!.client_key).not.toBe(both[0]!.client_key);
+  // Gone again, so that the next test finds the member's message first in the owner's list.
+  await admin.from("messages").delete().eq("author_id", sender).throwOnError();
   await context.close();
 });
 

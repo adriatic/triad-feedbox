@@ -8,8 +8,9 @@ import { checkMessage, type InboxMessage } from "./core";
  * calls Supabase). What it needs from the app: a board id, and that the
  * caller is on the server.
  *
- * Database objects (supabase/migrations/20261119120000_messages.sql):
- * - table messages: a signed-in person inserts (board_id, body); the board's owners read;
+ * Database objects (supabase/migrations/20261119120000_messages.sql, and
+ * 20261206130000_message_key.sql for client_key):
+ * - table messages: a signed-in person inserts (board_id, body, client_key); the board's owners read;
  * - board_messages(board): the board's messages with each sender's name and sign-in email, owners only;
  * - set_message_read(message, read): owners only.
  */
@@ -31,14 +32,42 @@ export function sendRefusal(error: DbError): string {
   return "Sending your message did not work. Reload the page and try again.";
 }
 
-/** Send a message to the owners of the board, as the signed-in person. */
-export async function sendMessage(boardId: string, raw: string): Promise<SendResult> {
+/** A key the contact form made for one message (task OSF3): a UUID, or nothing. */
+export function messageKey(raw: unknown): string | null {
+  return typeof raw === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw) ? raw.toLowerCase() : null;
+}
+
+/** The database already has this person's message with this key (task OSF3): a retry of a send that did arrive. */
+export function alreadyStored(error: DbError): boolean {
+  return error.code === "23505" && `${error.message ?? ""} ${error.details ?? ""}`.includes("messages_author_client_key_idx");
+}
+
+/** PostgREST does not know the column client_key: the database is older than the OSF3 migration. */
+function keyColumnMissing(error: DbError): boolean {
+  return error.code === "PGRST204" && (error.message ?? "").includes("client_key");
+}
+
+/**
+ * Send a message to the owners of the board, as the signed-in person.
+ *
+ * Task OSF3: the form sends a key with each message, the same for every retry
+ * of the same text. If the first send did reach the database, a retry is
+ * refused there as a duplicate, and the person is told "sent", because the
+ * message is stored. On a database that does not have the column yet (the
+ * migration not applied), the message is sent without the key, as before.
+ */
+export async function sendMessage(boardId: string, raw: string, clientKey: string | null = null): Promise<SendResult> {
   const checked = checkMessage(raw);
   if (!checked.ok) return { ok: false, reason: checked.reason };
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) return { ok: false, reason: "Your session has ended. Sign in again to send your message." };
-  const { error } = await supabase.from("messages").insert({ board_id: boardId, body: checked.value });
+  const row = { board_id: boardId, body: checked.value };
+  let { error } = clientKey
+    ? await supabase.from("messages").insert({ ...row, client_key: clientKey })
+    : await supabase.from("messages").insert(row);
+  if (error && clientKey && keyColumnMissing(error)) ({ error } = await supabase.from("messages").insert(row));
+  if (error && clientKey && alreadyStored(error)) return { ok: true };
   if (error) return { ok: false, reason: sendRefusal(error) };
   return { ok: true };
 }

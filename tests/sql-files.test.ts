@@ -41,6 +41,12 @@ describe("pasted SQL files", () => {
       "supabase/apply/prod-messages.sql",
       "supabase/checks/preview-messages.sql",
       "supabase/checks/prod-messages.sql",
+      "supabase/apply/preview-message-key.sql",
+      "supabase/apply/prod-message-key.sql",
+      "supabase/checks/preview-message-key-before.sql",
+      "supabase/checks/prod-message-key-before.sql",
+      "supabase/checks/preview-message-key.sql",
+      "supabase/checks/prod-message-key.sql",
     ]));
   });
 
@@ -224,15 +230,70 @@ describe("the CT1 migration (messages to the owner)", () => {
   });
 });
 
+describe("the OSF3 migration (a message sent twice is stored once)", () => {
+  const path = "supabase/migrations/20261206130000_message_key.sql";
+  const migration = read(path);
+  const lines = migration.split("\n");
+  const first = lines.findIndex((l) => l !== "" && !l.startsWith("--"));
+  const body = lines.slice(first).join("\n").trimEnd();
+  const shared = read("supabase/checks/prod-board.sql").match(/-- shared:fingerprint:begin[\s\S]*?-- shared:fingerprint:end/)?.[0];
+
+  it("is exactly the reviewed file (task OSF3), never edited after it has run on feedbox-preview", () => {
+    expect(createHash("sha256").update(migration).digest("hex"))
+      .toBe("9b017d9d70c5ed2c3e372a6406b42b8f8c5e99661a54085cff4d8e527708a5a9");
+  });
+
+  it("only adds: a nullable column, its unique index and the right to write it; no row, policy or function changes", () => {
+    expect(body).toContain("alter table public.messages add column client_key uuid;");
+    // The column may stay empty: no NOT NULL on it (the index's "where client_key is not null" is fine).
+    expect(body.replace("where client_key is not null", "")).not.toMatch(/not null|drop |update |delete |create (or replace )?function|policy|revoke/i);
+    expect(body).not.toMatch(/@/);
+  });
+
+  it.each(["preview", "prod"])("supabase/apply/%s-message-key.sql runs the migration's statements word for word", (project) => {
+    const pasted = read(`supabase/apply/${project}-message-key.sql`);
+    const between = pasted.match(/-- migration:begin\n([\s\S]*?)\n-- migration:end/)?.[1];
+    expect(between).toBe(body);
+  });
+
+  it.each(["preview", "prod"])("supabase/apply/%s-message-key.sql uses the fingerprint block of the checks word for word and expects v1 + O2 + F6a + CT1", (project) => {
+    expect(shared).toBeDefined();
+    const text = read(`supabase/apply/${project}-message-key.sql`);
+    expect(text).toContain(shared!);
+    expect(text).toContain("'f48a2386ba60d5b8353cc684891bdc25'");
+  });
+
+  it.each(["preview", "prod"])("supabase/checks/%s-message-key-before.sql expects CT1, and %s-message-key.sql expects CT1 + OSF3", (project) => {
+    expect(read(`supabase/checks/${project}-message-key-before.sql`)).toContain("a.md5 = 'f48a2386ba60d5b8353cc684891bdc25',");
+    expect(read(`supabase/checks/${project}-message-key.sql`)).toContain("a.md5 = 'a01d78c29d5444433731cd96ae51e616',");
+  });
+
+  it.each([
+    ["supabase/apply/preview-message-key.sql", "supabase/apply/prod-message-key.sql"],
+    ["supabase/checks/preview-message-key-before.sql", "supabase/checks/prod-message-key-before.sql"],
+    ["supabase/checks/preview-message-key.sql", "supabase/checks/prod-message-key.sql"],
+  ])("%s and %s differ only in the project they are for", (preview, prod) => {
+    const strip = (text: string) => text
+      .split("\n").slice(1).join("\n")
+      .replaceAll("feedbox-preview", "PROJECT").replaceAll("feedbox-prod", "PROJECT")
+      .replaceAll("preview-message-key", "FILE").replaceAll("prod-message-key", "FILE")
+      .replace(/^-- Run once[\s\S]*?\n--\n/m, "");
+    expect(strip(read(prod))).toBe(strip(read(preview)));
+  });
+});
+
 describe("task F6: Nik as an owner on feedbox-preview, and removing a person on request", () => {
   const shared = read("supabase/checks/prod-board.sql").match(/-- shared:fingerprint:begin[\s\S]*?-- shared:fingerprint:end/)?.[0];
 
   // owner-nik.sql ran on feedbox-preview before task F6a, so it expects the v1 + O2
-  // fingerprint. The removal template must work on the database as it is now: v1 + O2 + F6a + CT1.
+  // fingerprint. The removal template must work on the database as it is now: v1 + O2 + F6a + CT1,
+  // before and after the OSF3 migration (task OSF3: it accepts both fingerprints).
   it.each([
     ["supabase/preview/owner-nik.sql", "ea60181fdd11e237aa19ee5d6d6c186d"],
     ["supabase/people/remove-person.sql", "f48a2386ba60d5b8353cc684891bdc25"],
     ["supabase/checks/person-removal.sql", "f48a2386ba60d5b8353cc684891bdc25"],
+    ["supabase/people/remove-person.sql", "a01d78c29d5444433731cd96ae51e616"],
+    ["supabase/checks/person-removal.sql", "a01d78c29d5444433731cd96ae51e616"],
   ])("%s uses the fingerprint block of the checks word for word, and expects the fingerprint %s", (path, fingerprint) => {
     expect(shared).toBeDefined();
     const text = read(path);
