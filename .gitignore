@@ -12,6 +12,7 @@ next-env.d.ts
 /coverage
 /test-results/
 /playwright-report/
+/preview-results/
 
 # environment files: never committed (see CLAUDE.md, rule 3)
 .env*

@@ -127,6 +127,12 @@ Source: docs/dashboard-settings.md, "Vercel". The values themselves live only in
   - `e2e`: the local Supabase stack in Docker, the app built and started on `127.0.0.1:3000`, then Playwright.
 - **Required checks:** `main` requires those five plus Vercel's own status, `Vercel` (CLAUDE.md, "The ruleset on `main`"; `scripts/triad-ready.sh` checks this).
 - **CI uses no hosted project and no secret:** `ci.yml` has no `secrets.` line (see 4).
+- **Preview visitor check (task P1a):** the workflow `.github/workflows/preview-visitor.yml` reads a pull request's hosted Preview as a visitor: the board, the tabs, search, one idea and the changelog (`e2e-preview/visitor.spec.ts`, config `playwright.preview.config.ts`). It writes nothing.
+  - **Started by** Vercel's `repository_dispatch` event `vercel.deployment.success`, which carries the deployment's own address and commit; GitHub runs it only from the file on `main`. It can also be started by hand (`workflow_dispatch`, with the address and the commit).
+  - **Runs only** for a commit that is the head of an open pull request from this repository; otherwise it ends at once and posts nothing. Never for forks.
+  - **Shows** the commit status `Preview visitor check` (pending, then success, failure or error, with the first failed check in one line). It is **not** a required check.
+  - **Reaches the Preview** past Vercel's sign-in with the bypass secret `VERCEL_AUTOMATION_BYPASS_SECRET` (see 4), sent as the header `x-vercel-protection-bypass` only to the Preview's own origin. No trace, HAR or video is recorded, since a trace keeps request headers.
+  - **Proved before it reaches a Preview:** the same spec runs in CI's `e2e` job against the local app with the Lumen seed (Playwright project `preview-visitor-local`). Its checks expect no count or order from the seed, since the Preview's data has changed since.
 - **Reports:** the branch `cc-reports` holds the task reports. It is never merged into `main` (TRIAD.md, "Reports").
 
 ### 1.7 The local setup (Nik's Mac and the CI runner)
@@ -410,6 +416,7 @@ Decided by Nik on 2026-11-28 at 5:23 PM: while an owner's page is open and visib
 | Secret key of either hosted project | **Nowhere in the app, CI or the Mac.** No file reads one (`lib/supabase/env.ts:4-5`: "Only the publishable key is ever read") | Only in the Supabase dashboard (the GitHub Actions secrets below were deleted on 2026-11-18) |
 | Local development keys (publishable and secret) of the Supabase stack in Docker | Playwright and the e2e helpers, read at run time from `npx supabase status` and never written to a file (`e2e/local-supabase.ts:1-4`). The local secret key is used only by `e2e/helpers.ts:11-13`, to make sign-in links without email, set up a state, and tidy up | Printed by the local stack; valid only at 127.0.0.1 |
 | Resend API keys `feedbox-preview` and `feedbox-prod` | Supabase Auth's SMTP password, one key per project | Only in Supabase and Resend (docs/dashboard-settings.md, "Resend") |
+| Vercel Protection Bypass for Automation secret (task P1a) | Only the step "Read the Preview as a visitor" of `.github/workflows/preview-visitor.yml`, as the header `x-vercel-protection-bypass` on requests to the Preview's own origin (`e2e-preview/visitor.spec.ts`). Never in an address, a log or an uploaded file | Vercel (Deployment Protection) and the GitHub Actions secret `VERCEL_AUTOMATION_BYPASS_SECRET` (docs/dashboard-settings.md). Not created yet: task P1b |
 | GitHub Actions secrets `SUPABASE_PREVIEW_URL`, `SUPABASE_PREVIEW_PUBLISHABLE_KEY`, `SUPABASE_PREVIEW_SECRET_KEY` (created 2026-11-13) | **Deleted on 2026-11-18** by Nik's decision A1-D1 (task A1a). Nothing ever used them: `.github/workflows/ci.yml` has no `secrets.` line, and no commit on any branch ever used them in a workflow | Nowhere. The repository has no Actions secret (`gh secret list` shows none); values were never read |
 
 **About the `NEXT_PUBLIC_` names:**
@@ -472,11 +479,11 @@ Each rule names the test or check that guards it.
 
 **Changed in task LU2:** live updates start from the marker the page was drawn with (3.12, points 4, 6 and 7), so a change made before a page's first answer is no longer missed until the next change; and `e2e/live.spec.ts` waits for the answer of the page it opened. Decided by Nik on 2026-12-04 at 3:44 PM (CM1b-D3). No database change.
 
-**Not built in version 1 (F1, section 11):** CAPTCHA, many boards per deployment, and editing or unpublishing a changelog entry in the app (the database allows both for owners; no screen offers them). The check of the hosted Preview is task P1.
+**Not built in version 1 (F1, section 11):** CAPTCHA, many boards per deployment, and editing or unpublishing a changelog entry in the app (the database allows both for owners; no screen offers them). The check of the hosted Preview was designed in task P1 and built in task P1a (1.6).
 
 **Decisions** (from the F5, A1, F6 and F6a reports, as recorded in the merge task M11):
 - **F5-D1 (decided 2026-11-18, done in task O2):** everyone may read who the board's owners are, so the Owner mark shows for every viewer (see 3.6 and 3.10).
-- **F5-D2 (decided):** an end-to-end check of the hosted Preview is task P1, after F6 (`playwright.config.ts:4-7`).
+- **F5-D2 (decided; built in task P1a):** an end-to-end check of the hosted Preview, as a visitor only (1.6). Started on 2026-12-05 at 6:08 PM; design decisions P1-D1 (a), P1-D2 (a) and P1-D3 by Nik at 6:18 PM.
 - **A1-D2 (decided 2026-11-18, fixed later):** the search limit of 20 applies to the whole board before the tab is chosen (see 3.2); it is fixed later, with F6's database work or when a board grows, not now. F6 needed no database change; see the F6 report, decision F6-D2.
 - **F6-D1 (recorded in task F6a; Nik did not answer, Claude.ai took the recommendation, Nik may change it):** owners do not find hidden ideas by the board's search; they find them in the tab lists, and never in similar ideas (`similar_ideas` leaves them out, migration line 713).
 - **F6-D2 (recorded in task F6a, the same way):** the search limit of 20 (A1-D2) is not fixed now.
