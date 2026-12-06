@@ -4,9 +4,20 @@
 #
 # - Started by Vercel's repository_dispatch event vercel.deployment.success,
 #   which carries the deployment's own address and commit. GitHub runs it only
-#   from the workflow file on main (the default branch).
+#   from the workflow file on main (the default branch). Task P1b found that
+#   this event never arrives here (0 runs ever), so:
+# - Task P1c, the fallback (decision P1-D1 b): also started by each pull
+#   request (opened, synchronize, reopened). It waits for the "Vercel" commit
+#   status on the pull request's head commit to be success (every 30 seconds,
+#   at most 10 minutes), then takes the Preview's address (previewUrl) from the
+#   Vercel bot's comment on the pull request, only from the entry whose
+#   inspector link is the one in that commit's "Vercel" status. That address
+#   is the BRANCH address: it always shows the branch's newest Preview. A
+#   newer push starts a new run in the same concurrency group, which cancels
+#   this one.
 # - Runs only for a commit that is the head of an open pull request from this
-#   repository; otherwise it ends at once and posts nothing.
+#   repository (never for a fork: the job holds a secret); otherwise it ends
+#   at once and posts nothing.
 # - Posts the commit status "Preview visitor check" (pending, then success,
 #   failure or error). It is NOT a required check of the ruleset on main.
 # - The bypass secret VERCEL_AUTOMATION_BYPASS_SECRET reaches only the test
@@ -17,6 +28,8 @@
 name: Preview visitor check
 
 on:
+  pull_request:
+    types: [opened, synchronize, reopened]
   repository_dispatch:
     types: [vercel.deployment.success]
   workflow_dispatch:
@@ -36,13 +49,13 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: preview-visitor-${{ github.event.client_payload.git.ref || inputs.sha }}
+  group: preview-visitor-${{ github.event.client_payload.git.ref || github.head_ref || inputs.sha }}
   cancel-in-progress: true
 
 jobs:
   visitor:
     name: Preview visitor check
-    if: github.event_name == 'workflow_dispatch' || github.event.client_payload.environment == 'preview'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event.client_payload.environment == 'preview'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
@@ -50,15 +63,31 @@ jobs:
       REPO: ${{ github.repository }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       EVENT_URL: ${{ github.event.client_payload.url || inputs.url }}
-      EVENT_SHA: ${{ github.event.client_payload.git.sha || inputs.sha }}
+      EVENT_SHA: ${{ github.event.client_payload.git.sha || github.event.pull_request.head.sha || inputs.sha }}
+      EVENT_NAME: ${{ github.event_name }}
       CONTEXT: Preview visitor check
     steps:
       - name: Only the head of an open pull request from this repository
         id: pr
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_FROM: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
           set -euo pipefail
           if ! [[ "$EVENT_SHA" =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error::Not a commit: the event's sha is not 40 hexadecimal characters."; exit 1
+          fi
+          echo "sha=$EVENT_SHA" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            # P1c: the pull request itself started this run; its Preview's
+            # address is read later, once Vercel marks the commit ready.
+            if [ "$PR_FROM" != "$REPO" ]; then
+              echo "Skipped: pull request #$PR_NUMBER comes from a fork ($PR_FROM); this job holds a secret and does not run for forks."
+              echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
+            echo "Pull request #$PR_NUMBER, commit $EVENT_SHA; its Preview is read once Vercel marks it ready"
+            echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           url="$EVENT_URL"
           [[ "$url" == https://* ]] || url="https://$url"
@@ -67,7 +96,6 @@ jobs:
             echo "::error::Not a Vercel deployment address: $url"; exit 1
           fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "sha=$EVENT_SHA" >> "$GITHUB_OUTPUT"
           pulls=$(gh api "repos/$REPO/commits/$EVENT_SHA/pulls")
           pr=$(jq -c --arg sha "$EVENT_SHA" '[.[] | select(.state == "open" and .head.sha == $sha)][0] // empty' <<<"$pulls")
           if [ -z "$pr" ]; then
@@ -109,11 +137,64 @@ jobs:
       - if: steps.pr.outputs.run == 'true'
         run: npx playwright install --with-deps chromium
 
+      # P1c: only for pull_request runs. Waits for Vercel's ready mark on the
+      # head commit, then reads the Preview's address from the Vercel bot's
+      # comment. On a problem it writes "error" (a plain description, posted
+      # by the last step as the status error) and stops the job.
+      - name: Wait for Vercel's Preview of this commit
+        id: preview
+        if: steps.pr.outputs.run == 'true' && github.event_name == 'pull_request'
+        env:
+          SHA: ${{ steps.pr.outputs.sha }}
+          NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          set -uo pipefail
+          fail() { echo "error=$1" >> "$GITHUB_OUTPUT"; echo "::error::$1"; exit 1; }
+          deadline=$((SECONDS + 600))
+          while :; do
+            # The newest "Vercel" status of the commit: its state and its inspector link.
+            vercel=$(gh api "repos/$REPO/commits/$SHA/statuses?per_page=100" \
+              --jq '[.[] | select(.context == "Vercel")][0] // empty | "\(.state) \(.target_url)"' 2>/dev/null) || vercel=""
+            state="${vercel%% *}"; inspector="${vercel#* }"
+            url=""
+            case "$state" in
+              success)
+                # The Vercel bot's comment starts with "[vc]: #<hash>:<base64 JSON>";
+                # previewUrl is taken only from the entry for this deployment.
+                url=$(gh api "repos/$REPO/issues/$NUMBER/comments?per_page=100" 2>/dev/null | jq -r --arg insp "$inspector" '
+                  [.[] | select(.user.login == "vercel[bot]") | .body | split("\n")[0]
+                    | select(startswith("[vc]: #")) | split(":") | last
+                    | (try (@base64d | fromjson) catch null) // empty
+                    | .projects[]? | select(.inspectorUrl == $insp) | .previewUrl // empty] | last // empty
+                  ' 2>/dev/null) || url=""
+                [ -n "$url" ] && break
+                waiting="the Vercel bot's comment with this commit's Preview address" ;;
+              failure|error)
+                fail "Vercel's build of this commit did not succeed ($state), so there is no Preview to read" ;;
+              *)
+                waiting="Vercel's ready mark on this commit" ;;
+            esac
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              if [ "$state" = "success" ]; then
+                fail "No Vercel bot comment on pull request #$NUMBER gives this commit's Preview address"
+              fi
+              fail "Vercel did not mark this commit's Preview ready within 10 minutes"
+            fi
+            echo "Waiting for $waiting"; sleep 30
+          done
+          [[ "$url" == https://* ]] || url="https://$url"
+          url="${url%/}"
+          if ! [[ "$url" =~ ^https://[a-z0-9-]+\.vercel\.app$ ]]; then
+            fail "The Vercel bot's comment does not give a Vercel deployment address"
+          fi
+          echo "Preview $url (the branch address; Vercel marked commit $SHA ready)"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
       - name: Read the Preview as a visitor
         id: visit
         if: steps.pr.outputs.run == 'true'
         env:
-          PREVIEW_URL: ${{ steps.pr.outputs.url }}
+          PREVIEW_URL: ${{ steps.preview.outputs.url || steps.pr.outputs.url }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: npx playwright test -c playwright.preview.config.ts
 
@@ -123,9 +204,12 @@ jobs:
           SHA: ${{ steps.pr.outputs.sha }}
           OUTCOME: ${{ steps.visit.outcome }}
           JOB_STATUS: ${{ job.status }}
+          PREVIEW_ERROR: ${{ steps.preview.outputs.error }}
         run: |
           set -uo pipefail
-          if [ "$OUTCOME" = "success" ]; then
+          if [ -n "$PREVIEW_ERROR" ]; then
+            state=error; description="$PREVIEW_ERROR"
+          elif [ "$OUTCOME" = "success" ]; then
             state=success; description="Board, tabs, search, an idea and the changelog read as a visitor"
           elif [ "$OUTCOME" = "failure" ]; then
             state=failure
