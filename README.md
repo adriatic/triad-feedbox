@@ -6,6 +6,8 @@ It is built with Next.js, Supabase and Vercel, and is the worked example for an 
 
 Status: version 1. The board, idea pages, posting, voting, comments, sign-in by email link and the changelog are styled to the six designs in [`design/`](design/), and owners have their tools and the changelog editor (see "Owners" below).
 
+**To install your own Feedbox, follow [INSTALL.md](INSTALL.md).** The rest of this file describes what Feedbox does and how it is built and tested.
+
 ## Run it locally
 
 Needs Node 24 (see `.nvmrc`) and, for the local database, Docker. The app reads four settings, all explained in [`.env.example`](.env.example): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (never a secret key), `FEEDBOX_BOARD_SLUG` (the one board this deployment shows, `lumen` locally) and, optionally, `NEXT_PUBLIC_SITE_URL`. A missing setting stops the app with `Missing environment variable <NAME>`.
@@ -31,18 +33,9 @@ npm run test:checks    # every set-up script and check, against the local databa
 
 ## Set up your own Feedbox
 
-A Feedbox deployment is one Next.js app on Vercel and one Supabase project for each environment (for example a Preview project and a Production project). Every value that is yours (project names, the board, the owner, addresses) is typed in a dashboard or into a script's block "values" in the Supabase SQL Editor; nothing in the repository needs editing. The general steps:
+**[INSTALL.md](INSTALL.md) is the guide**, step by step: first on your computer (with your own board and you as its owner, in about 15 minutes), then hosted on Supabase and Vercel, and how to remove a person on request. In short: a Supabase project with its sign-in settings; in its SQL Editor, the scripts in [`supabase/setup/`](supabase/setup/), each followed by its read-only check, and the five migrations; Vercel with the four settings of [`.env.example`](.env.example); then the first owner. Every value that is yours is typed in a dashboard or into a script's block "values"; nothing in the repository needs editing.
 
-1. **Supabase project:** create it. In its dashboard: Authentication requires email confirmation; the two email templates are those in [`supabase/templates/`](supabase/templates/) (subjects in [`supabase/config.toml`](supabase/config.toml)); an SMTP sender of your own (Authentication, SMTP); the Site URL and Redirect URLs are your app's address.
-2. **The database**, in the project's SQL Editor, in this order. Each script is pasted whole into a new query; a set-up script takes your values in its block "values" at the top (type them between the quotes, change nothing else), refuses with a plain message and changes nothing when a value is missing or the project is not in the state it expects, and is safe if pasted twice. Each has a read-only check beside it: run it right after, with the same values; it must say `PASS`.
-   1. [`supabase/setup/project-marker.sql`](supabase/setup/project-marker.sql) (the project's name, for example `myapp-prod`), then [`project-marker-check.sql`](supabase/setup/project-marker-check.sql). Every later script checks this name, so nothing runs in the wrong project.
-   2. The migrations in [`supabase/migrations/`](supabase/migrations/), oldest first, each file whole: `20261113000000_feedbox_v1.sql`, `20261118000000_board_owner_ids.sql`, `20261118120000_merge_undo.sql`, `20261119120000_messages.sql`, `20261206130000_message_key.sql`.
-   3. [`supabase/setup/board.sql`](supabase/setup/board.sql) (the project's name, the board's slug, name, tagline and intro), then [`board-check.sql`](supabase/setup/board-check.sql).
-3. **Vercel:** import the repository and set the four settings of [`.env.example`](.env.example) for each environment (see "Settings on Vercel" below), with the board's slug as `FEEDBOX_BOARD_SLUG`.
-4. **The owner:** sign in once on the deployment and set a display name. Then, in the SQL Editor, [`supabase/setup/first-owner.sql`](supabase/setup/first-owner.sql) (the project's name, the board's slug and the email address the owner signs in with), then [`first-owner-check.sql`](supabase/setup/first-owner-check.sql). The email address stays in the SQL Editor; never save a copy with it in the repository.
-5. **Later, when a person asks to be removed:** [`supabase/setup/remove-person.sql`](supabase/setup/remove-person.sql) (the project's name and the person's User UID), with [`remove-person-check.sql`](supabase/setup/remove-person-check.sql) before and after it (see "Privacy").
-
-For a test project only, [`supabase/seed.sql`](supabase/seed.sql) adds the demo board `lumen` with invented people, ideas and votes (after step 2.2; the local database gets it on every reset).
+For a test project only, [`supabase/seed.sql`](supabase/seed.sql) adds the demo board `lumen` with invented people, ideas and votes (after the migrations; the local database gets it on every reset).
 
 `npm run test:checks` runs every set-up script and check against the local database in each state they can meet, wrong ones too (CI job `db`); a later migration updates the fingerprint the scripts expect, in the same pull request.
 
@@ -71,7 +64,7 @@ An owner of a board looks after it. On each idea's page an owner sees the **Owne
 
 Owners also see hidden ideas in the board's lists. Everything an owner does goes through the owner functions in the database (`set_idea_status`, `merge_ideas`, `undo_merge`, `hide_idea`, `unhide_idea`, `hide_comment`, `unhide_comment`, `publish_changelog_entry`, `board_messages`, `set_message_read`), which check that the person owns the board.
 
-**How a person becomes an owner:** only with reviewed SQL, never from the app. The person signs in once and sets a display name; then a script adds a row to `board_owners`, and a read-only check confirms it. A board's first owner: [`supabase/setup/first-owner.sql`](supabase/setup/first-owner.sql) with [`first-owner-check.sql`](supabase/setup/first-owner-check.sql) (see "Set up your own Feedbox", step 4). It refuses in the wrong project, refuses a person without a display name, refuses when the board already has an owner, and is safe if pasted twice. A further owner is a reviewed script of its own, like the author's: [`supabase/history/nik/production/owner-nik.sql`](supabase/history/nik/production/owner-nik.sql) (the board `feedbox` on Production) and [`supabase/history/nik/preview/owner-nik.sql`](supabase/history/nik/preview/owner-nik.sql) (the board `lumen` on the Preview), each with its check in [`supabase/history/nik/checks/`](supabase/history/nik/checks/).
+**How a person becomes an owner:** only with reviewed SQL, never from the app. The person signs in once and sets a display name; then a script adds a row to `board_owners`, and a read-only check confirms it. A board's first owner: [`supabase/setup/first-owner.sql`](supabase/setup/first-owner.sql) with [`first-owner-check.sql`](supabase/setup/first-owner-check.sql) (see [INSTALL.md](INSTALL.md), steps A7 and B6). It refuses in the wrong project, refuses a person without a display name, refuses when the board already has an owner, and is safe if pasted twice. A further owner is a reviewed script of its own, like the author's: [`supabase/history/nik/production/owner-nik.sql`](supabase/history/nik/production/owner-nik.sql) (the board `feedbox` on Production) and [`supabase/history/nik/preview/owner-nik.sql`](supabase/history/nik/preview/owner-nik.sql) (the board `lumen` on the Preview), each with its check in [`supabase/history/nik/checks/`](supabase/history/nik/checks/).
 
 ## Privacy
 
