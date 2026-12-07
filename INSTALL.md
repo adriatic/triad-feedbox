@@ -17,6 +17,7 @@ Nothing in the repository needs editing. Your own values (names, addresses, keys
 - **Git**.
 - **Node.js 24**: the version in `.nvmrc`. With [nvm](https://github.com/nvm-sh/nvm), `nvm install` in the project folder installs and uses it. Check with `node -v`: it prints `v24.` followed by more numbers.
 - **A container runtime** for the local database: Docker Desktop, or on a Mac OrbStack or colima. See Supabase's [CLI getting started](https://supabase.com/docs/guides/local-development/cli/getting-started) page. It must be running: `docker info` prints details, not an error.
+- **The project folder inside your home folder** (for example `~/code/feedbox`). The local database reads the email templates from the project folder, and colima, for one, shares only your home folder with its containers. In a folder it does not share, the sign-in emails arrive with a broken link (it points to `../`).
 - **The Supabase command-line tool comes with the project.** You run it as `npx supabase …` and do not install it separately.
 
 ### A2. Get the code
@@ -65,7 +66,7 @@ mkdir -p ../feedbox-sql
 cp supabase/setup/*.sql ../feedbox-sql/
 ```
 
-Open each copy in a text editor when its step comes, type your values between the quotes `''` in its block "values", save it, and run it as shown. The output is a table, or for a changing script nothing but `Target: local stack…` when it worked, or an `ERROR: Refused: …` that says what is wrong.
+Open each copy in a text editor when its step comes, type your values between the quotes `''` in its block "values", save it, and run it as shown. Each run prints `Target: local stack (127.0.0.1:55422)`, then: for a check, a table; for a changing script, `DO` when it worked, or an `ERROR:` with `Refused: …` that says what is wrong.
 
 Choose two names now:
 - a **project name** for the local database, for example `myfeedbox-local`: 2 to 40 lowercase letters, digits and dashes, and not `local`;
@@ -99,7 +100,7 @@ npx supabase status
 Open `.env.local` in a text editor. It explains each of its four settings. Here:
 - `NEXT_PUBLIC_SUPABASE_URL`: leave it as it is. It is the `Project URL` that `npx supabase status` printed, `http://127.0.0.1:55421`.
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=`: paste the `Publishable` key it printed, the one starting `sb_publishable_`. Never paste the `Secret` key here or anywhere in the app.
-- `FEEDBOX_BOARD_SLUG=`: your slug, for example `myapp`.
+- `FEEDBOX_BOARD_SLUG=lumen`: replace `lumen` (the demo board) with your slug, for example `FEEDBOX_BOARD_SLUG=myapp`.
 - `NEXT_PUBLIC_SITE_URL=`: leave it empty.
 
 ### A6. Run the app and sign in
