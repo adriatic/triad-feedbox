@@ -668,6 +668,74 @@ expect_success "Sam posts an idea and plans it" "insert into public.ideas (board
 S_STATUS=$(sql "select status from public.ideas where title = 'S first idea'")
 if [[ "$S_STATUS" == "planned" ]]; then ok "the idea is Planned"; else bad "the idea's status: '$S_STATUS' (expected planned)"; fi
 expect_refusal "another person cannot change the status" "$(act_as s-other) set local role authenticated; select public.set_idea_status((select id from public.ideas where title = 'S first idea'), 'open')" "owner"
+echo "== S2. A new installer removes a person on request (task OSF2b): supabase/setup/remove-person.sql"
+# The same fresh project as S, with its board myapp and its owner Sam. Rita signs in, writes and asks to be removed.
+# Her 3 votes: her own idea (posting casts the author's vote), Sam's idea, and the merged idea (its vote is in the merge log).
+REMOVE_ANY=supabase/setup/remove-person.sql
+expect_success "Rita signs in and writes: an idea, a vote, a comment, a vote in the merge log, a message (test person)" "$(person s2-rita); update public.profiles set display_name = 'Rita Remove' where id = (select id from auth.users where email = 's2-rita@feedbox.test');
+  insert into public.ideas (board_id, author_id, title) select b.id, u.id, t from public.boards b, auth.users u, unnest(array['S2 idea by Rita', 'S2 idea by Sam', 'S2 merge target', 'S2 merge source']) t where b.slug = 'myapp' and u.email = case when t = 'S2 idea by Rita' then 's2-rita@feedbox.test' else 's-owner@feedbox.test' end;
+  insert into public.votes (idea_id, user_id) select i.id, u.id from public.ideas i, auth.users u where i.title in ('S2 idea by Sam', 'S2 merge source') and u.email = 's2-rita@feedbox.test';
+  insert into public.votes (idea_id, user_id) select i.id, u.id from public.ideas i, auth.users u where i.title = 'S2 idea by Rita' and u.email = 's-other@feedbox.test';
+  insert into public.comments (idea_id, author_id, body) select i.id, u.id, 'S2 comment by Rita' from public.ideas i, auth.users u where i.title = 'S2 idea by Sam' and u.email = 's2-rita@feedbox.test';
+  insert into public.comments (idea_id, author_id, body) select i.id, u.id, 'S2 comment by Olga on Rita''s idea' from public.ideas i, auth.users u where i.title = 'S2 idea by Rita' and u.email = 's-other@feedbox.test';
+  insert into public.comments (idea_id, author_id, body) select i.id, u.id, 'S2 comment by Olga' from public.ideas i, auth.users u where i.title = 'S2 idea by Sam' and u.email = 's-other@feedbox.test';
+  insert into public.messages (board_id, author_id, body) select b.id, u.id, 'S2 message by Rita' from public.boards b, auth.users u where b.slug = 'myapp' and u.email = 's2-rita@feedbox.test';
+  $(act_as s-owner) select public.merge_ideas((select id from public.ideas where title = 'S2 merge source'), (select id from public.ideas where title = 'S2 merge target'))"
+RITA=$(sql "select id from auth.users where email = 's2-rita@feedbox.test'")
+OLGA=$(sql "select id from auth.users where email = 's-other@feedbox.test'")
+S2_BEFORE=$(sql "select concat_ws(' ', (select count(*) from auth.users), (select count(*) from public.ideas), (select count(*) from public.votes), (select count(*) from public.comments), (select count(*) from public.messages), (select count(*) from public.idea_merge_votes))")
+RM_VALUES=(v_for myapp-prod v_person "$RITA")
+RM_CHECK=(project myapp-prod person "$RITA")
+echo "   Before the removal, the check says what is still there (and shows no name or email):"
+expect_check "$(filled remove-person-check "${RM_CHECK[@]}")" FAIL
+S2_OUT=$(sql "$(cat "$(filled remove-person-check "${RM_CHECK[@]}")")")
+if printf '%s' "$S2_OUT" | grep -q '3|person removed|FAIL|FAIL: the person still exists, with 1 ideas (with 2 votes and comments by other people on them, which go too); 3 votes; 1 comments; 1 votes in the merge log; 1 messages to owners; owner of 0 boards' \
+   && ! printf '%s' "$S2_OUT" | grep -qiE 'Rita|s2-rita|feedbox.test'; then
+  ok "the check counts what goes, without the name or the email address"
+else
+  bad "the check before the removal: $S2_OUT"
+fi
+expect_check supabase/setup/remove-person-check.sql FAIL
+expect_check "$(filled remove-person-check project myapp-prod person not-a-uid)" FAIL
+expect_refusal "removal, values left empty" "$(cat $REMOVE_ANY)" "missing: project, User UID"
+expect_refusal "removal, the User UID left empty" "$(fill $REMOVE_ANY v_for myapp-prod)" "missing: User UID"
+expect_refusal "removal, an email address instead of the User UID" "$(fill $REMOVE_ANY v_for myapp-prod v_person s2-rita@feedbox.test)" "is not a User UID"
+S2_OUT=$(sql "$(fill $REMOVE_ANY v_for myapp-prod v_person s2-rita@feedbox.test)")
+if ! printf '%s' "$S2_OUT" | grep -qi 's2-rita'; then ok "a refusal never repeats what was typed as the person"; else bad "a refusal repeated the value: $S2_OUT"; fi
+expect_refusal "removal, another project's name" "$(fill $REMOVE_ANY v_for myapp-preview v_person "$RITA")" "marked myapp-prod, not myapp-preview"
+expect_refusal "removal, no marker" "drop table triad.project; $(fill $REMOVE_ANY "${RM_VALUES[@]}")" "no project marker"
+expect_refusal "removal, a migration changed" "grant insert on public.ideas to anon; $(fill $REMOVE_ANY "${RM_VALUES[@]}")" "does not match the Feedbox migrations"
+expect_refusal "removal, the OSF3 migration missing" "drop index public.messages_author_client_key_idx; alter table public.messages drop column client_key; $(fill $REMOVE_ANY "${RM_VALUES[@]}")" "does not match the Feedbox migrations"
+expect_refusal "removal, no migration applied" "drop table public.boards cascade; $(fill $REMOVE_ANY "${RM_VALUES[@]}")" "not applied"
+expect_refusal "removal, a person who does not exist" "$(fill $REMOVE_ANY v_for myapp-prod v_person 3f2b6c1e-8a4d-4c2e-9b7a-1d2e3f4a5b6c)" "no person with the User UID"
+expect_refusal "removal, the person owns a board" "insert into public.board_owners (board_id, user_id) select b.id, '$RITA' from public.boards b where b.slug = 'myapp'; $(fill $REMOVE_ANY "${RM_VALUES[@]}")" "owns 1 board"
+expect_refusal "removal, another idea was merged into the person's idea" "update public.ideas set merged_into_id = (select id from public.ideas where title = 'S2 idea by Rita') where title = 'S2 idea by Sam'; $(fill $REMOVE_ANY "${RM_VALUES[@]}")" "merged into ideas by this person"
+expect_refusal "removal pasted twice" "$(both "$(fill $REMOVE_ANY "${RM_VALUES[@]}")")" "pasted twice into one query. Nothing was changed: the whole query is undone"
+S2_SAME=$(sql "select concat_ws(' ', (select count(*) from auth.users), (select count(*) from public.ideas), (select count(*) from public.votes), (select count(*) from public.comments), (select count(*) from public.messages), (select count(*) from public.idea_merge_votes))")
+if [[ "$S2_SAME" == "$S2_BEFORE" ]]; then ok "after every refusal, the people, ideas, votes, comments, messages and merge-log votes are as before: $S2_SAME"; else bad "counts changed by a refusal: $S2_BEFORE -> $S2_SAME"; fi
+expect_success "removal of Rita (the User UID typed in capitals)" "$(fill $REMOVE_ANY v_for myapp-prod v_person "$(printf '%s' "$RITA" | tr a-f A-F)")"
+expect_check "$(filled remove-person-check "${RM_CHECK[@]}")" PASS
+S2_GONE=$(sql "select concat_ws(' ',
+  (select count(*) from public.ideas where title = 'S2 idea by Rita'),
+  (select count(*) from public.comments where body in ('S2 comment by Rita', 'S2 comment by Olga on Rita''s idea')),
+  (select count(*) from public.votes where user_id = '$OLGA'),
+  (select count(*) from public.messages where body = 'S2 message by Rita'),
+  (select count(*) from public.idea_merge_votes where user_id = '$RITA'))")
+if [[ "$S2_GONE" == "0 0 0 0 0" ]]; then ok "gone: Rita's idea with Olga's vote and comment on it, her comment, her message, her vote in the merge log"; else bad "left of Rita's things: $S2_GONE (expected 0 0 0 0 0)"; fi
+S2_KEPT=$(sql "select concat_ws(' ',
+  (select count(*) from public.ideas where title in ('S2 idea by Sam', 'S2 merge target', 'S2 merge source', 'S first idea')),
+  (select count(*) from public.comments where body = 'S2 comment by Olga'),
+  (select count(*) from public.idea_merges),
+  (select count(*) from public.board_owners),
+  (select count(*) from public.boards where slug = 'myapp'),
+  (select vote_count || '/' || comment_count from public.ideas where title = 'S2 idea by Sam'))")
+if [[ "$S2_KEPT" == "4 1 1 1 1 1/1" ]]; then ok "kept: the other ideas, Olga's comment, the merge record, the owner and the board; the counts follow (S2 idea by Sam: only Sam's own vote and Olga's comment)"; else bad "kept: $S2_KEPT (expected '4 1 1 1 1 1/1')"; fi
+expect_check "$(filled remove-person-check "${RM_CHECK[@]}")" FAIL "update triad.project set name = 'myapp-preview'"
+expect_check "$(filled remove-person-check "${RM_CHECK[@]}")" FAIL "grant insert on public.ideas to anon"
+expect_check "$(filled remove-person-check project myapp-prod person "$OLGA")" FAIL
+expect_check "$(filled first-owner-check "${OWNER_CHECK[@]}")" PASS
+expect_check "$(filled board-check "${BOARD_CHECK[@]}")" PASS
+expect_refusal "removal again" "$(fill $REMOVE_ANY "${RM_VALUES[@]}")" "no person with the User UID"
 rm -rf "$SETUP"
 
 echo "== E. Back to the normal local database"

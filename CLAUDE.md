@@ -29,7 +29,7 @@ The ruleset on `main` restricts deletions, blocks force pushes, requires a pull 
 ## Three rules that are never broken
 1. **You never hold a Supabase secret key**: not in a file on the Mac, not in your shell, not in a commit. No secret key of a hosted project exists anywhere outside the Supabase dashboard. (The three unused GitHub Actions secrets `SUPABASE_PREVIEW_SECRET_KEY`, `SUPABASE_PREVIEW_PUBLISHABLE_KEY` and `SUPABASE_PREVIEW_URL` were deleted on 2026-11-18, Nik's decision A1-D1.)
 2. **You never apply a change to a hosted database** (TRIAD.md, "Hosted databases"). No `supabase login`, no `supabase db push`, no SQL against `feedbox-preview` or `feedbox-prod`. Local Supabase in Docker (colima) for tests is fine.
-3. **No secrets on the Mac for this project.** No `.env.local` with keys, no Supabase CLI login, no machine-user token. `.gitignore` excludes every `.env*` file.
+3. **No secrets on the Mac for this project.** No `.env.local` with keys, no Supabase CLI login, no machine-user token. `.gitignore` excludes every `.env*` file (except `.env.example`, which holds no value).
 
 ## Architecture description (task A1)
 Every task that changes how the parts connect (a new path, a new service, a key, or a rule in the "never" list) updates `docs/ARCHITECTURE.md` in the same pull request, and its report says so.
