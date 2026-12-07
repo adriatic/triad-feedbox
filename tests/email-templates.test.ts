@@ -10,10 +10,10 @@ const read = (path: string) => readFileSync(join(root, path), "utf8");
 const LINK = '<a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email">Sign in to Feedbox</a>';
 
 describe("email templates", () => {
-  it("local Mailpit sends as Feedbox <feedbox@pactresearch.net>, like the hosted projects", () => {
+  it("local Mailpit sends as Feedbox <feedbox@example.com>, a neutral sender (task OSF2)", () => {
     const toml = read("supabase/config.toml");
     const smtp = toml.slice(toml.indexOf("[local_smtp]"), toml.indexOf("[storage]"));
-    expect(smtp).toMatch(/^admin_email = "feedbox@pactresearch.net"$/m);
+    expect(smtp).toMatch(/^admin_email = "feedbox@example\.com"$/m);
     expect(smtp).toMatch(/^sender_name = "Feedbox"$/m);
   });
 

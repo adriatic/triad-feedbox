@@ -102,9 +102,9 @@ Each hosted project has two parts the app uses: Postgres and Supabase Auth.
 
 ### 1.4 Resend
 
-- **Who sends:** Supabase Auth sends the sign-in emails through Resend's SMTP server, `smtp.resend.com`, port 465, from `Feedbox <feedbox@pactresearch.net>`.
-- **Where that is set:** each hosted project's dashboard (docs/dashboard-settings.md, "Sign-in by email"). It is not in this repository, and the app never talks to Resend.
-- **Locally:** Mailpit catches every email instead, and nothing is sent (`supabase/config.toml:111-121`).
+- **Who sends:** Supabase Auth sends the sign-in emails through the SMTP server set in each hosted project's dashboard (Authentication, SMTP). In the author's deployment that is Resend's, `smtp.resend.com`, port 465, from `Feedbox <feedbox@pactresearch.net>`; another deployment sets its own.
+- **Where that is set:** each hosted project's dashboard (for the author's deployment: docs/dashboard-settings.md, "Sign-in by email"). It is not in this repository, and the app never talks to Resend.
+- **Locally:** Mailpit catches every email instead, and nothing is sent. The local sender is the neutral `Feedbox <feedbox@example.com>` (`supabase/config.toml`, `[local_smtp]`; task OSF2).
 
 ### 1.5 Vercel: Preview and Production
 
@@ -113,11 +113,11 @@ Each hosted project has two parts the app uses: Postgres and Supabase Auth.
 | Built from | every pushed branch | `main` |
 | Address | `https://triad-feedbox-git-<branch>-nikolaj-ivancics-projects.vercel.app` | https://triad-feedbox-delta.vercel.app |
 | Supabase project | `feedbox-preview` | `feedbox-prod` |
-| Board (`FEEDBOX_BOARD_SLUG`) | `lumen` (from `supabase/seed.sql`) | `feedbox` (from `supabase/production/board-feedbox.sql`) |
+| Board (`FEEDBOX_BOARD_SLUG`) | `lumen` (from `supabase/seed.sql`) | `feedbox` (from `supabase/history/nik/production/board-feedbox.sql`) |
 | `NEXT_PUBLIC_SITE_URL` | not set; the email link returns to the address in use (`lib/supabase/site.ts:9-17`) | `https://triad-feedbox-delta.vercel.app` |
 | Who can open it | Vercel sign-in needed (Standard Protection) | public |
 
-Source: docs/dashboard-settings.md, "Vercel". The values themselves live only in Vercel.
+Source: docs/dashboard-settings.md, "Vercel". The values themselves live only in Vercel. This table is the author's deployment; another deployment has its own addresses, projects and board (README, "Set up your own Feedbox").
 
 ### 1.6 GitHub
 
@@ -150,6 +150,8 @@ Source: docs/dashboard-settings.md, "Vercel". The values themselves live only in
   - Tests run in the time zone `America/Los_Angeles` (line 23).
   - `e2e/local-supabase.ts:26-28` refuses any Supabase address other than `127.0.0.1`.
 - **Mirrored sign-in settings:** the local stack mirrors the hosted sign-in settings except where a difference is on purpose (docs/dashboard-settings.md, "Local Supabase (`supabase/config.toml`) against these settings").
+- **A local run by hand:** `.env.example` names the four settings with their local defaults; it is copied to `.env.local`, which is never committed (`.gitignore` keeps `.env.example` only; task OSF2).
+- **The TRIAD readiness check** (`scripts/triad-ready.sh`) holds no one's paths, accounts, repositories, project IDs or addresses. It reads them from a settings file on the Mac, outside the repository: `~/.config/triad/triad-ready.conf`, made from `scripts/triad-ready.example.conf` (task OSF2). The file is read line by line, never run, and holds no key. Without it, or with a setting missing, the script names what is missing and runs no check.
 
 ## 2. Who talks to whom
 
@@ -348,7 +350,7 @@ flowchart LR
 
 ### 3.10 What an owner sees and does
 
-1. **Who is an owner:** a person listed in `board_owners` for this board. Rows are added by reviewed SQL only, for example `supabase/production/owner-nik.sql`; there is no insert policy (migration lines 828-832). `getViewer` calls `is_board_owner` (data.ts:43-46).
+1. **Who is an owner:** a person listed in `board_owners` for this board. Rows are added by reviewed SQL only: a board's first owner with `supabase/setup/first-owner.sql` (task OSF2), the author's owners with `supabase/history/nik/production/owner-nik.sql` and `supabase/history/nik/preview/owner-nik.sql`; there is no insert policy (migration lines 828-832). `getViewer` calls `is_board_owner` (data.ts:43-46).
 2. **The header** reads "Signed in as owner" (`viewerStateLabel`, `lib/feedbox/permissions.ts:49-53`).
 3. **Hidden ideas and comments:** an owner also sees them, marked "Hidden", in the board's lists and on the idea page (`app/page.tsx:36, 99`; `app/ideas/[id]/page.tsx`). Visitors and members never see them: RLS does not return them, and a hidden idea's page answers "This page could not be found." (`canSeeIdea`, `lib/feedbox/permissions.ts`).
    - RLS lets owners read them (migration lines 836-838, 866-874).
@@ -454,10 +456,10 @@ Each rule names the test or check that guards it.
 | 16 | The tests never touch a hosted project | `e2e/local-supabase.ts:26-28`; `ci.yml` (no secrets; local Supabase only); TRIAD.md, "Hosted databases"; CLAUDE.md, "Three rules" 2 |
 | 17 | Only an owner of the board changes a status, merges or undoes a merge, hides or unhides, or publishes the changelog, and only through the owner functions | The functions check `is_board_owner` (migration section 6; `undo_merge` in the F6a migration); no grant lets anyone write `status`, `merged_into_id`, `hidden_at` or `published_at` (rule 5), or either merge log table; the app calls them only from server actions; `supabase/tests/06_owner_functions.sql`, `07_merge.sql`, `08_changelog.sql`, `12_merge_undo.sql`; `e2e/owner.spec.ts` |
 | 18 | Visitors and members never see the Owner tools, hidden ideas or comments, or the changelog editor | RLS (migration lines 836-838, 866-874, 888-890); the pages render the tools only for owners; `e2e/owner.spec.ts` (task F6) |
-| 19 | A person becomes an owner, or is removed, only by a reviewed script, never from the app | No insert policy on `board_owners`; `supabase/production/owner-nik.sql`, `supabase/preview/owner-nik.sql`, `supabase/people/remove-person.sql`, each with its check and tested in `scripts/test-sql-checks.sh`; a removal copy may change only its block "request" (`tests/sql-files.test.ts`) |
-| 20 | A wrong merge never needs SQL to repair: an owner undoes it from the app, and nobody, not even an owner, reads who voted from the merge log | `undo_merge` (F6a migration); RLS on `idea_merges` (owners read) and `idea_merge_votes` (nobody); `supabase/tests/12_merge_undo.sql`; `supabase/checks/<project>-merge-undo.sql` rows 4-6; `e2e/owner.spec.ts` (task F6a) |
-| 21 | A vote, unvote or comment is never lost or counted twice because a merge or an undo of its idea runs at the same moment: it waits, then either goes through where it was made or is refused in words that say where to go; two owners never deadlock | Trigger `refuse_merged_idea` and `remove_my_vote` lock the idea first; `merge_ideas` and `undo_merge` lock every idea they change in one statement in id order (F6a migration, task F6b); `scripts/test-races.sh` (two sessions at the same time, cases a1-d7; CI job `db`); `supabase/tests/04_votes.sql`, `05_comments.sql`; `supabase/checks/<project>-merge-undo.sql` row 7 |
-| 22 | A message is read only by the owners of its board, and a person's email address is shown only to the owners of a board that person sent a message to, only with those messages; nothing is sent by email (task CT1) | RLS on `messages` (CT1 migration lines 211-223); `board_messages` checks `is_board_owner` and is the only function that reads `auth.users` for the app (`tests/sql-files.test.ts`); `supabase/tests/13_messages.sql`; `supabase/checks/<project>-messages.sql` rows 3-6; `e2e/messages.spec.ts` |
+| 19 | A person becomes an owner, or is removed, only by a reviewed script, never from the app | No insert policy on `board_owners`; `supabase/setup/first-owner.sql`, and the author's `supabase/history/nik/production/owner-nik.sql`, `supabase/history/nik/preview/owner-nik.sql` and `supabase/history/nik/people/remove-person.sql`, each with its check and tested in `scripts/test-sql-checks.sh`; a removal copy may change only its block "request" (`tests/sql-files.test.ts`) |
+| 20 | A wrong merge never needs SQL to repair: an owner undoes it from the app, and nobody, not even an owner, reads who voted from the merge log | `undo_merge` (F6a migration); RLS on `idea_merges` (owners read) and `idea_merge_votes` (nobody); `supabase/tests/12_merge_undo.sql`; `supabase/history/nik/checks/<project>-merge-undo.sql` rows 4-6; `e2e/owner.spec.ts` (task F6a) |
+| 21 | A vote, unvote or comment is never lost or counted twice because a merge or an undo of its idea runs at the same moment: it waits, then either goes through where it was made or is refused in words that say where to go; two owners never deadlock | Trigger `refuse_merged_idea` and `remove_my_vote` lock the idea first; `merge_ideas` and `undo_merge` lock every idea they change in one statement in id order (F6a migration, task F6b); `scripts/test-races.sh` (two sessions at the same time, cases a1-d7; CI job `db`); `supabase/tests/04_votes.sql`, `05_comments.sql`; `supabase/history/nik/checks/<project>-merge-undo.sql` row 7 |
+| 22 | A message is read only by the owners of its board, and a person's email address is shown only to the owners of a board that person sent a message to, only with those messages; nothing is sent by email (task CT1) | RLS on `messages` (CT1 migration lines 211-223); `board_messages` checks `is_board_owner` and is the only function that reads `auth.users` for the app (`tests/sql-files.test.ts`); `supabase/tests/13_messages.sql`; `supabase/history/nik/checks/<project>-messages.sql` rows 3-6; `e2e/messages.spec.ts` |
 | 23 | Nobody but an owner of the board gets its change marker, the marker never carries content, and live updates never use Supabase Realtime or ask Supabase from the browser (task LU1) | `app/api/changes/route.ts` (401 or 403 in words); `lib/live/marker.ts` (a sha256 only); `package.json` (`e2e:supabase` leaves out the realtime service); `e2e/live.spec.ts` (refusals, only the key `marker`) and `e2e/fixtures.ts` |
 
 ## 6. Where settings live
@@ -468,7 +470,9 @@ Each rule names the test or check that guards it.
   - `NEXT_PUBLIC_SITE_URL` is optional, read in `lib/supabase/site.ts:10`.
   - In Vercel they are set per environment (docs/dashboard-settings.md, "App settings on Vercel"). Locally and in CI they come from `npx supabase status` (`playwright.config.ts:30-34`).
 - **Local Supabase settings:** `supabase/config.toml`. Where they differ from hosted, the difference is on purpose (docs/dashboard-settings.md, "Local Supabase (`supabase/config.toml`) against these settings").
-- **SQL that Nik runs on a hosted project:** files in `supabase/checks/`, `supabase/marker/`, `supabase/production/`, since task O2 `supabase/apply/` (a migration as Nik pastes it, guarded by the project marker), and since task F6 `supabase/preview/` (scripts for feedbox-preview only), since task F6a `supabase/apply/<project>-merge-undo.sql`, since task CT1 `supabase/apply/<project>-messages.sql`, and `supabase/people/` (removing a person on request: a template, copied per request), each reviewed and tested (TRIAD.md, "SQL is code"; CLAUDE.md, "SQL scripts in this project").
+- **SQL run on a hosted project** (each file reviewed and tested; TRIAD.md, "SQL is code"; CLAUDE.md, "SQL scripts in this project"):
+  - **A new installer** (task OSF2): the general set-up scripts in `supabase/setup/`, in this order: `project-marker.sql`, the migrations in `supabase/migrations/` oldest first, `board.sql`, and after the owner's first sign-in `first-owner.sql`, each with its read-only check `<name>-check.sql` beside it. Each takes its values (the project's name, the board, the owner's sign-in email) in a block "values" at its top, typed in the SQL Editor; the files in the repository hold no one's values, only empty ones (`tests/sql-files.test.ts`). `scripts/test-sql-checks.sh`, section S, takes a fresh local database through all four steps and every refusal.
+  - **The author's two projects:** the scripts made for them before task OSF2, moved unchanged to `supabase/history/nik/` (its README says which still run there: the person-removal template and its check, and the current read-only checks). Their first lines still name the folders they were pasted from (`scripts/sql-files.ts`, `headerPath`).
 
 ## 7. Not built yet, and open decisions
 
@@ -483,6 +487,8 @@ Each rule names the test or check that guards it.
 **Built in task LU1:** live updates for owners on the board, Messages and the header count (1.1, 1.2, 2, 3.12, rule 23). Decided by Nik on 2026-11-28 at 5:23 PM: the page asks the Feedbox server every 5 seconds while it is open and visible; no Supabase Realtime. No database change.
 
 **Changed in task LU2:** live updates start from the marker the page was drawn with (3.12, points 4, 6 and 7), so a change made before a page's first answer is no longer missed until the next change; and `e2e/live.spec.ts` waits for the answer of the page it opened. Decided by Nik on 2026-12-04 at 3:44 PM (CM1b-D3). No database change.
+
+**Built in task OSF2:** settings and general set-up instead of the author's values (decisions OSF1-D1 and OSF1-D2, Nik, 2026-12-06 12:57 PM): `.env.example`; the general set-up scripts in `supabase/setup/` (6); the author's own scripts moved unchanged to `supabase/history/nik/`; a neutral local sender (1.4); the readiness check's settings in a file outside the repository (1.7).
 
 **Not built in version 1 (F1, section 11):** CAPTCHA, many boards per deployment, and editing or unpublishing a changelog entry in the app (the database allows both for owners; no screen offers them). The check of the hosted Preview was designed in task P1 and built in task P1a (1.6).
 
@@ -511,7 +517,7 @@ Task CT1 built "Contact the owner" as a small part with plain, general names, be
 | Server | `lib/messages/data.ts` | `sendMessage`, `countUnread`, `getInbox`, `setMessageRead`, each through the Supabase server client with the person's own session |
 | Screens | `app/contact/page.tsx`, `app/contact/ContactForm.tsx`, `app/contact/actions.ts`; `app/messages/page.tsx`, `app/messages/MarkButton.tsx`, `app/messages/actions.ts` | The two pages and their server actions |
 | Wiring | `components/Footer.tsx` (the link), `components/Header.tsx` and `app/layout.tsx` (the count for owners), `app/globals.css` (section "Contact the owner and Messages") | The only places the rest of the app knows about the part |
-| Tests | `supabase/tests/13_messages.sql`, `supabase/tests/14_message_key.sql`, `lib/messages/data.test.ts`, `e2e/messages.spec.ts`, the checks `supabase/checks/<project>-messages.sql` and `<project>-message-key[-before].sql` and their cases in `scripts/test-sql-checks.sh` | |
+| Tests | `supabase/tests/13_messages.sql`, `supabase/tests/14_message_key.sql`, `lib/messages/data.test.ts`, `e2e/messages.spec.ts`, the checks `supabase/history/nik/checks/<project>-messages.sql` and `<project>-message-key[-before].sql` and their cases in `scripts/test-sql-checks.sh` | |
 
 **A message sent twice is stored once (task OSF3).** The form (`app/contact/ContactForm.tsx`) lets a person send again when no answer came within 10 seconds (task MW1c). If the first send did reach the database, that retry used to store a second copy (shown in task OSF1).
 - When Send is pressed, the form makes a key (`crypto.randomUUID()`) and puts it in the hidden field `client_key`; it keeps the same key for every retry of the same text. A changed text is a new message with a new key, and after "sent" the next message gets a new key.

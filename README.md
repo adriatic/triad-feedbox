@@ -8,22 +8,44 @@ Status: version 1. The board, idea pages, posting, voting, comments, sign-in by 
 
 ## Run it locally
 
-Needs Node 24 (see `.nvmrc`). The app reads three settings: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (never a secret key) and `FEEDBOX_BOARD_SLUG` (the one board this deployment shows, for example `lumen` locally). For the local Supabase, `npx supabase status` prints the URL and the publishable key. A missing setting stops the app with `Missing environment variable <NAME>`.
+Needs Node 24 (see `.nvmrc`) and, for the local database, Docker. The app reads four settings, all explained in [`.env.example`](.env.example): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (never a secret key), `FEEDBOX_BOARD_SLUG` (the one board this deployment shows, `lumen` locally) and, optionally, `NEXT_PUBLIC_SITE_URL`. A missing setting stops the app with `Missing environment variable <NAME>`.
 
 ```sh
 npm ci
-npm run dev        # http://localhost:3000
+npm run e2e:supabase           # the local Supabase in Docker, with the demo board lumen
+cp .env.example .env.local     # then paste the "Publishable" key that `npx supabase status` prints
+npm run dev                    # http://localhost:3000
 npm run lint
 npm run typecheck
 npm test
 ```
 
-With Docker running (for example `colima start`), the local Supabase and the end-to-end tests:
+`.env.local` is never committed. Locally, sign-in emails do not leave the computer: Mailpit catches them (its address is in `npx supabase status`), sent as `Feedbox <feedbox@example.com>`.
+
+With Docker running (for example `colima start`), the end-to-end tests and the tests of the SQL scripts:
 
 ```sh
-npm run e2e:supabase   # local Supabase in Docker
 npm run test:e2e       # Playwright, against the local database only
+npm run test:checks    # every set-up script and check, against the local database only
 ```
+
+## Set up your own Feedbox
+
+A Feedbox deployment is one Next.js app on Vercel and one Supabase project for each environment (for example a Preview project and a Production project). Every value that is yours (project names, the board, the owner, addresses) is typed in a dashboard or into a script's block "values" in the Supabase SQL Editor; nothing in the repository needs editing. The general steps:
+
+1. **Supabase project:** create it. In its dashboard: Authentication requires email confirmation; the two email templates are those in [`supabase/templates/`](supabase/templates/) (subjects in [`supabase/config.toml`](supabase/config.toml)); an SMTP sender of your own (Authentication, SMTP); the Site URL and Redirect URLs are your app's address.
+2. **The database**, in the project's SQL Editor, in this order. Each script is pasted whole into a new query; a set-up script takes your values in its block "values" at the top (type them between the quotes, change nothing else), refuses with a plain message and changes nothing when a value is missing or the project is not in the state it expects, and is safe if pasted twice. Each has a read-only check beside it: run it right after, with the same values; it must say `PASS`.
+   1. [`supabase/setup/project-marker.sql`](supabase/setup/project-marker.sql) (the project's name, for example `myapp-prod`), then [`project-marker-check.sql`](supabase/setup/project-marker-check.sql). Every later script checks this name, so nothing runs in the wrong project.
+   2. The migrations in [`supabase/migrations/`](supabase/migrations/), oldest first, each file whole: `20261113000000_feedbox_v1.sql`, `20261118000000_board_owner_ids.sql`, `20261118120000_merge_undo.sql`, `20261119120000_messages.sql`, `20261206130000_message_key.sql`.
+   3. [`supabase/setup/board.sql`](supabase/setup/board.sql) (the project's name, the board's slug, name, tagline and intro), then [`board-check.sql`](supabase/setup/board-check.sql).
+3. **Vercel:** import the repository and set the four settings of [`.env.example`](.env.example) for each environment (see "Settings on Vercel" below), with the board's slug as `FEEDBOX_BOARD_SLUG`.
+4. **The owner:** sign in once on the deployment and set a display name. Then, in the SQL Editor, [`supabase/setup/first-owner.sql`](supabase/setup/first-owner.sql) (the project's name, the board's slug and the email address the owner signs in with), then [`first-owner-check.sql`](supabase/setup/first-owner-check.sql). The email address stays in the SQL Editor; never save a copy with it in the repository.
+
+For a test project only, [`supabase/seed.sql`](supabase/seed.sql) adds the demo board `lumen` with invented people, ideas and votes (after step 2.2; the local database gets it on every reset).
+
+`npm run test:checks` runs every set-up script and check against the local database in each state they can meet, wrong ones too (CI job `db`); a later migration updates the fingerprint the scripts expect, in the same pull request.
+
+**The author's deployment, as the example:** Feedbox's own Supabase projects are `feedbox-preview` (with the demo board `lumen`) and `feedbox-prod` (the board `feedbox`), on Vercel at https://triad-feedbox-delta.vercel.app. They were set up before these general scripts existed, with scripts made for them; those are kept unchanged in [`supabase/history/nik/`](supabase/history/nik/), whose README says which of them still run there. Their dashboard settings are recorded in [docs/dashboard-settings.md](docs/dashboard-settings.md).
 
 ## Contact the owner
 
@@ -48,7 +70,7 @@ An owner of a board looks after it. On each idea's page an owner sees the **Owne
 
 Owners also see hidden ideas in the board's lists. Everything an owner does goes through the owner functions in the database (`set_idea_status`, `merge_ideas`, `undo_merge`, `hide_idea`, `unhide_idea`, `hide_comment`, `unhide_comment`, `publish_changelog_entry`, `board_messages`, `set_message_read`), which check that the person owns the board.
 
-**How a person becomes an owner:** only with reviewed SQL, never from the app. The person signs in once and sets a display name; then a script made for that one board and person adds a row to `board_owners`, and a read-only check confirms it. Examples: [`supabase/production/owner-nik.sql`](supabase/production/owner-nik.sql) with [`supabase/checks/prod-owner.sql`](supabase/checks/prod-owner.sql) (the board `feedbox` on Production), and [`supabase/preview/owner-nik.sql`](supabase/preview/owner-nik.sql) with [`supabase/checks/preview-owner-nik.sql`](supabase/checks/preview-owner-nik.sql) (the board `lumen` on the Preview). Each refuses to run in the wrong project, refuses unless it can tell the person apart without an email address, and is safe if pasted twice.
+**How a person becomes an owner:** only with reviewed SQL, never from the app. The person signs in once and sets a display name; then a script adds a row to `board_owners`, and a read-only check confirms it. A board's first owner: [`supabase/setup/first-owner.sql`](supabase/setup/first-owner.sql) with [`first-owner-check.sql`](supabase/setup/first-owner-check.sql) (see "Set up your own Feedbox", step 4). It refuses in the wrong project, refuses a person without a display name, refuses when the board already has an owner, and is safe if pasted twice. A further owner is a reviewed script of its own, like the author's: [`supabase/history/nik/production/owner-nik.sql`](supabase/history/nik/production/owner-nik.sql) (the board `feedbox` on Production) and [`supabase/history/nik/preview/owner-nik.sql`](supabase/history/nik/preview/owner-nik.sql) (the board `lumen` on the Preview), each with its check in [`supabase/history/nik/checks/`](supabase/history/nik/checks/).
 
 ## Privacy
 
@@ -66,37 +88,41 @@ Everything a person writes on a board (display name, ideas, comments, the number
 A person asks with **Contact the owner**; the owner sees their sign-in email with the message, so the right person can be found.
 
 1. Find the person's **User UID** in the Supabase dashboard (the project, Authentication, Users, search by their email address). The email address itself is never written into the repository.
-2. A task copies the template [`supabase/people/remove-person.sql`](supabase/people/remove-person.sql) to `supabase/people/remove-<date>.sql`, and the check [`supabase/checks/person-removal.sql`](supabase/checks/person-removal.sql) to `supabase/checks/person-removal-<date>.sql`, changing only the two values in their block "request": the project and the User UID. A unit test makes sure nothing else differs.
+2. A task copies the template [`supabase/history/nik/people/remove-person.sql`](supabase/history/nik/people/remove-person.sql) to `supabase/history/nik/people/remove-<date>.sql`, and the check [`supabase/history/nik/checks/person-removal.sql`](supabase/history/nik/checks/person-removal.sql) to `supabase/history/nik/checks/person-removal-<date>.sql`, changing only the two values in their block "request": the project and the User UID. A unit test makes sure nothing else differs. (The template is written for the author's two projects and accepts only their names, `feedbox-preview` and `feedbox-prod`; another deployment needs its own copy of the template, with its project names, until a general one exists.)
 3. The check, run first, says what will go. The removal script then deletes the person; the database removes with them their profile, their ideas (with every vote, comment and changelog line on those ideas), their votes and their comments, their votes in the merge log (so an undo of a merge does not bring them back), and their messages to the owners, and the vote and comment counts follow. The check, run again, must PASS.
 
 The script refuses, and changes nothing, in the wrong project, for a person who owns a board (they are removed as an owner first), or when someone else's idea was merged into one of theirs. Backups of the Supabase project, and the Resend and Vercel logs, keep older data until they expire under those services' own terms.
 
 ## Settings on Vercel
 
-Four settings, each of type Config, set once for Preview and once for Production (project `triad-feedbox`, Settings, Environment Variables):
+The four settings of [`.env.example`](.env.example), each of type Config (none is a secret), set once for Preview and once for Production (the Vercel project, Settings, Environment Variables). The author's values are the example:
 
-| Setting | Preview | Production | Value from |
+| Setting | Value from | The author's Preview | The author's Production |
 |---|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | feedbox-preview | feedbox-prod | Supabase dashboard: the project's URL, `https://<project ID>.supabase.co` |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | feedbox-preview | feedbox-prod | Supabase dashboard, Project Settings, API Keys: the publishable key (`sb_publishable_...`) |
-| `FEEDBOX_BOARD_SLUG` | `lumen` | `feedbox` | the board's slug |
-| `NEXT_PUBLIC_SITE_URL` | not set | `https://triad-feedbox-delta.vercel.app` | the Production address |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase dashboard: the project's URL, `https://<project ID>.supabase.co` | feedbox-preview's | feedbox-prod's |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase dashboard, Project Settings, API Keys: the publishable key (`sb_publishable_...`) | feedbox-preview's | feedbox-prod's |
+| `FEEDBOX_BOARD_SLUG` | the board's slug (`supabase/setup/board.sql`) | `lumen` | `feedbox` |
+| `NEXT_PUBLIC_SITE_URL` | the Production address (optional; not set on Preview) | not set | `https://triad-feedbox-delta.vercel.app` |
 
 `NEXT_PUBLIC_` values are built into the code, so a deployment sees a changed setting only after it is built again: push a new commit, or use Redeploy in Vercel.
 
-Every other setting that lives only in a dashboard (Vercel, Supabase and Resend: email templates, the email sender, sign-in URLs) is recorded, with who checked it and when, in [docs/dashboard-settings.md](docs/dashboard-settings.md) (the rule is in the section "Dashboard settings" of [TRIAD.md](TRIAD.md)). Secret values (the Resend keys) are never written down; they live only in the dashboards.
+Every other setting that lives only in a dashboard (Vercel, Supabase and Resend: email templates, the email sender, sign-in URLs) is recorded for the author's deployment, with who checked it and when, in [docs/dashboard-settings.md](docs/dashboard-settings.md) (the rule is in the section "Dashboard settings" of [TRIAD.md](TRIAD.md)). Secret values (the Resend keys) are never written down; they live only in the dashboards.
 
 The two sign-in emails ("Confirm signup" for a person's first sign-in, "Magic Link" for every later one) are in [`supabase/templates/`](supabase/templates/); each Supabase project's dashboard must hold the same text.
 
 ## Is TRIAD ready?
 
-Before a TRIAD session, one command runs 19 checks of every piece on the Mac: the Claude desktop app, Chrome, Claude Code, Node.js, the project, reports and Obsidian folders, Docker, the GitHub sign-in, SSH, the private reports repository, the required checks and the latest CI run on `main`, Vercel Production and its build of `main`, and the two Supabase projects (feedbox-preview and feedbox-prod, asked with no key). Run it in a new Terminal tab:
+Before a TRIAD session, one command runs 19 checks of every piece on the Mac: the Claude desktop app, Chrome, Claude Code, Node.js, the project, reports and Obsidian folders, Docker, the GitHub sign-in, SSH, the private reports repository, the required checks and the latest CI run on `main`, Vercel Production and its build of `main`, and the two Supabase projects (the Preview and the Production project, asked with no key).
+
+It reads your folders, repositories, addresses and Supabase projects from a settings file outside the repository, made once from the example (no key or password goes in it):
 
 ```sh
-/Users/nikolajivancic/Work/triad-feedbox/scripts/triad-ready.sh
+mkdir -p ~/.config/triad
+cp scripts/triad-ready.example.conf ~/.config/triad/triad-ready.conf   # then type your values
+scripts/triad-ready.sh
 ```
 
-It prints one `PASS` or `FAIL` line per check (each `FAIL` says what to do) and ends with `READY: all 19 checks passed.` or `NOT READY: K of 19 checks failed.` It only reads: it changes, starts and signs in to nothing, and needs no key. The paths in it are those of the author's Mac; see the header of [`scripts/triad-ready.sh`](scripts/triad-ready.sh).
+It prints one `PASS` or `FAIL` line per check (each `FAIL` says what to do) and ends with `READY: all 19 checks passed.` or `NOT READY: K of 19 checks failed.` Without the settings file, or with a setting missing, it says which, runs no check and ends with `NOT READY`. It only reads: it changes, starts and signs in to nothing, and needs no key. See the header of [`scripts/triad-ready.sh`](scripts/triad-ready.sh).
 
 The design brief and the six screen sources are in [`design/`](design/).
 

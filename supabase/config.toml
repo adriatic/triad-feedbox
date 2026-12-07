@@ -115,9 +115,10 @@ port = 55424
 # Uncomment to expose additional ports for testing user applications that send emails.
 # smtp_port = 54325
 # pop3_port = 54326
-# The same sender as the hosted projects (custom SMTP through Resend, see
-# docs/dashboard-settings.md); Mailpit still catches every email, nothing is sent (task C1).
-admin_email = "feedbox@pactresearch.net"
+# A neutral local sender (task OSF2; example.com is reserved for examples). Mailpit catches
+# every email, nothing is sent. Each hosted project's sender is a dashboard setting
+# (Authentication, SMTP), recorded for the author's deployment in docs/dashboard-settings.md.
+admin_email = "feedbox@example.com"
 sender_name = "Feedbox"
 
 [storage]

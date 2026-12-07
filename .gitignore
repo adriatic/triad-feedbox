@@ -16,6 +16,8 @@ next-env.d.ts
 
 # environment files: never committed (see CLAUDE.md, rule 3)
 .env*
+# ...except the example, which holds no value that is a secret (task OSF2)
+!.env.example
 
 # Supabase local state
 /supabase/.temp/

@@ -19,7 +19,24 @@ import { basename, join } from "node:path";
  * after it has run on feedbox-preview (Claude.ai, 2026-11-13 9:31 PM), so the
  * Feedbox v1 migration keeps its reviewed text with no header or footer.
  */
-export const PASTED_SQL_DIRS = ["supabase/production", "supabase/apply", "supabase/preview", "supabase/people", "supabase/checks", "supabase/marker"];
+export const PASTED_SQL_DIRS = [
+  "supabase/setup", "supabase/marker",
+  // Nik's own scripts (task OSF2): moved here unchanged, byte for byte, from the folders their
+  // headers name (supabase/production, supabase/apply, ...). See supabase/history/nik/README.md.
+  "supabase/history/nik/production", "supabase/history/nik/apply", "supabase/history/nik/preview",
+  "supabase/history/nik/people", "supabase/history/nik/checks", "supabase/history/nik/marker",
+];
+/** Where Nik's scripts were moved (task OSF2), and the folder their unchanged headers still name. */
+export const HISTORY_DIR = "supabase/history/nik/";
+
+/**
+ * The path a file's header names. A file moved unchanged into the history folder keeps the
+ * header it had, so its header names the path it was pasted from: supabase/history/nik/apply/x.sql
+ * names supabase/apply/x.sql. Every other file names its own path.
+ */
+export function headerPath(path: string): string {
+  return path.startsWith(HISTORY_DIR) ? `supabase/${path.slice(HISTORY_DIR.length)}` : path;
+}
 /** Single pasted files. */
 export const PASTED_SQL_FILES = ["supabase/seed.sql"];
 
@@ -34,7 +51,7 @@ export function pastedSqlFiles(root: string): string[] {
 }
 
 export function headerFor(path: string, lineCount: number): string {
-  return `-- ${path} | ${lineCount} lines | last line: ${footerFor(path)}`;
+  return `-- ${headerPath(path)} | ${lineCount} lines | last line: ${footerFor(path)}`;
 }
 
 export function footerFor(path: string): string {
@@ -59,7 +76,7 @@ export function headerProblems(path: string, text: string): string[] {
 /** The same file with the line count in its header set right. */
 export function withFixedHeader(path: string, text: string): string {
   const lines = text.slice(0, -1).split("\n");
-  if (!lines[0]?.startsWith(`-- ${path} | `)) return text;
+  if (!lines[0]?.startsWith(`-- ${headerPath(path)} | `)) return text;
   lines[0] = headerFor(path, lines.length);
   return lines.join("\n") + "\n";
 }

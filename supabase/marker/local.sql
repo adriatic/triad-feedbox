@@ -4,8 +4,8 @@
 -- NEVER paste this into the Supabase SQL Editor. It is run by
 -- `supabase db reset` and `supabase db start` before seed.sql (see
 -- [db.seed] in supabase/config.toml), so local scripts know they are local.
--- The hosted projects are marked with supabase/marker/feedbox-preview.sql and
--- supabase/marker/feedbox-prod.sql instead.
+-- A hosted project is marked once with supabase/setup/project-marker.sql
+-- instead (the author's two with supabase/history/nik/marker/).
 -- =============================================================================
 
 do $marker$
@@ -14,7 +14,7 @@ begin
   revoke all on schema triad from public, anon, authenticated;
   create table if not exists triad.project (
     id        boolean primary key default true check (id),
-    name      text not null check (name in ('local', 'feedbox-preview', 'feedbox-prod')),
+    name      text not null check (name ~ '^[a-z0-9][a-z0-9-]{1,39}$'),
     marked_at timestamptz not null default now()
   );
   revoke all on table triad.project from public, anon, authenticated;
