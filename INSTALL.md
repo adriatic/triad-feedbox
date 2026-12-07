@@ -31,7 +31,7 @@ nvm install        # if you use nvm; then check: node -v
 npm ci
 ```
 
-`npm ci` ends with a line like `added 400 packages`.
+`npm ci` prints a line `added … packages`. Warnings after it (about `npm audit`, or `allow-scripts` and `fsevents`) do not stop anything here.
 
 ### A3. Start the local database
 
