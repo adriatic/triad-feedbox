@@ -53,6 +53,8 @@ describe("pasted SQL files", () => {
       "supabase/setup/board-check.sql",
       "supabase/setup/first-owner.sql",
       "supabase/setup/first-owner-check.sql",
+      "supabase/setup/remove-person.sql",
+      "supabase/setup/remove-person-check.sql",
     ]));
   });
 
@@ -342,17 +344,18 @@ describe("task F6: Nik as an owner on feedbox-preview, and removing a person on 
   });
 });
 
-describe("the set-up scripts for a new installer (task OSF2)", () => {
-  const changing = ["project-marker", "board", "first-owner"].map((n) => `supabase/setup/${n}.sql`);
+describe("the set-up scripts for a new installer (tasks OSF2 and OSF2b)", () => {
+  const changing = ["project-marker", "board", "first-owner", "remove-person"].map((n) => `supabase/setup/${n}.sql`);
   const all = pastedSqlFiles(root).filter((f) => f.startsWith("supabase/setup/"));
   const shared = read("supabase/history/nik/checks/prod-board.sql").match(/-- shared:fingerprint:begin[\s\S]*?-- shared:fingerprint:end/)?.[0];
   const valuesBlock = (text: string) => text.match(/-- values:begin[\s\S]*?-- values:end/)?.[0];
 
-  it("are the three scripts and their three checks", () => {
+  it("are the four scripts and their four checks", () => {
     expect(all).toEqual([
       "supabase/setup/board-check.sql", "supabase/setup/board.sql",
       "supabase/setup/first-owner-check.sql", "supabase/setup/first-owner.sql",
       "supabase/setup/project-marker-check.sql", "supabase/setup/project-marker.sql",
+      "supabase/setup/remove-person-check.sql", "supabase/setup/remove-person.sql",
     ]);
   });
 
@@ -374,18 +377,37 @@ describe("the set-up scripts for a new installer (task OSF2)", () => {
     expect(code).toMatch(/^do \$(\w+)\$\n[\s\S]*\nend;\n\$\1\$;$/);
   });
 
-  it.each(["board", "first-owner"])("supabase/setup/%s.sql uses the fingerprint block of the checks word for word and expects every migration (after OSF3)", (name) => {
+  it.each(["board", "first-owner", "remove-person"])("supabase/setup/%s.sql uses the fingerprint block of the checks word for word and expects every migration (after OSF3)", (name) => {
     expect(shared).toBeDefined();
     const text = read(`supabase/setup/${name}.sql`);
     expect(text).toContain(shared!);
     expect(text).toContain("is distinct from 'a01d78c29d5444433731cd96ae51e616'");
   });
 
-  it.each(["board-check", "first-owner-check"])("supabase/setup/%s.sql expects every migration (after OSF3)", (name) => {
+  it.each(["board-check", "first-owner-check", "remove-person-check"])("supabase/setup/%s.sql expects every migration (after OSF3)", (name) => {
     expect(read(`supabase/setup/${name}.sql`)).toContain("a.md5 = 'a01d78c29d5444433731cd96ae51e616',");
   });
 
   it.each(all)("%s holds none of Nik's values", (path) => {
     expect(read(path)).not.toMatch(/feedbox-(preview|prod)|Nikolaj|Nik I\.|congral|pactresearch|triad-feedbox-delta|adriatic/i);
+  });
+
+  // Task OSF2b: the general removal template removes exactly what Nik's removes, and shows no personal data.
+  it("remove-person.sql removes the person the same way as Nik's template: one delete from auth.users, the rest by cascade", () => {
+    const deletes = (path: string) => read(path).match(/\bdelete from [^;]+;/g);
+    expect(deletes("supabase/setup/remove-person.sql")).toEqual(["delete from auth.users u where u.id = v_id;"]);
+    expect(deletes("supabase/history/nik/people/remove-person.sql")).toEqual(["delete from auth.users u where u.id = v_person;"]);
+    // The same two refusals before the delete: an owner, and ideas by others merged into theirs.
+    for (const path of ["supabase/setup/remove-person.sql", "supabase/history/nik/people/remove-person.sql"]) {
+      expect(read(path)).toContain("from public.board_owners o where o.user_id = ");
+      expect(read(path)).toContain("from public.ideas m join public.ideas i on i.id = m.merged_into_id");
+    }
+  });
+
+  it.each(["remove-person", "remove-person-check"])("supabase/setup/%s.sql never reads or shows a name or an email address", (name) => {
+    // The shared blocks are left out: the counts block counts the Lumen test people by their address domain.
+    const code = read(`supabase/setup/${name}.sql`).replace(/-- shared:(\w+):begin[\s\S]*?-- shared:\1:end/g, "")
+      .split("\n").filter((l) => !l.trimStart().startsWith("--")).join("\n");
+    expect(code).not.toMatch(/display_name|\.email\b|raw_user_meta_data/);
   });
 });
