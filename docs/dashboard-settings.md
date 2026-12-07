@@ -12,7 +12,7 @@ Settings, Environment Variables. Each is type **Config** (not secret: the two `N
 |---|---|---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | feedbox-preview's Project URL | feedbox-prod's Project URL | Supabase dashboard, the project, Connect (or Project Settings, Data API): `https://<project ID>.supabase.co` | Nik, added 2026-11-15 6:39 PM |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | feedbox-preview's publishable key | feedbox-prod's publishable key | Supabase dashboard, the project, Project Settings, API Keys: the key starting `sb_publishable_` (never a secret key) | Nik, added 2026-11-15 6:39 PM |
-| `FEEDBOX_BOARD_SLUG` | `lumen` | `feedbox` | The board's slug: `lumen` from `supabase/seed.sql`, `feedbox` from `supabase/production/board-feedbox.sql` | Nik, added 2026-11-15 6:39 PM |
+| `FEEDBOX_BOARD_SLUG` | `lumen` | `feedbox` | The board's slug: `lumen` from `supabase/seed.sql`, `feedbox` from `supabase/history/nik/production/board-feedbox.sql` | Nik, added 2026-11-15 6:39 PM |
 | `NEXT_PUBLIC_SITE_URL` | not set (a Preview links back to its own address) | `https://triad-feedbox-delta.vercel.app` | The Production address; it must match feedbox-prod's Site URL and Redirect URLs | Nik, 2026-11-15/16 |
 
 - **A changed setting reaches a deployment only when it is built again.** `NEXT_PUBLIC_` values are copied into the code at build time. After adding or changing a setting, push a new commit to the branch (Vercel builds a new Preview), or in Vercel open Deployments, the deployment's ⋯ menu, **Redeploy**.
@@ -73,7 +73,7 @@ The local stack mirrors the hosted sign-in settings, except where a difference i
 | Setting | Local | Hosted (both projects) | Why |
 |---|---|---|---|
 | Email templates and subjects, Confirm email, OTP expiration 900, OTP length 8 | the same | the same | mirrored (OTP length since C1) |
-| Sender | `Feedbox <feedbox@pactresearch.net>` (`[local_smtp]`) | `Feedbox <feedbox@pactresearch.net>` | mirrored since C1; locally Mailpit catches every email, nothing is sent |
+| Sender | `Feedbox <feedbox@example.com>` (`[local_smtp]`) | `Feedbox <feedbox@pactresearch.net>` | different on purpose since OSF2: a neutral local sender (it was mirrored from C1 to OSF2); locally Mailpit catches every email, nothing is sent |
 | Sending | Mailpit | custom SMTP through Resend | **different on purpose**: no email leaves the Mac or the CI runner |
 | Rate limit for sending emails | `60` per hour | `30` per hour | **different on purpose**: repeated e2e runs send many emails |
 | Minimum interval per user (`max_frequency`) | `1s` | `60` seconds | **different on purpose**: the e2e tests send two sign-in emails to one address within seconds |

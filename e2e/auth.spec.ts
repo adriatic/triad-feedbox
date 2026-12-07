@@ -127,8 +127,9 @@ async function linkFromForm(page: Page, baseURL: string, email: string, subject:
     HTML: string;
     From: { Name: string; Address: string };
   };
-  // The sender, as on the hosted projects: Feedbox <feedbox@pactresearch.net> (supabase/config.toml, task C1).
-  expect(full.From).toEqual({ Name: "Feedbox", Address: "feedbox@pactresearch.net" });
+  // The local sender: Feedbox <feedbox@example.com> (supabase/config.toml, task OSF2). The hosted
+  // projects' sender is a dashboard setting (Authentication, SMTP).
+  expect(full.From).toEqual({ Name: "Feedbox", Address: "feedbox@example.com" });
   const href = /href="([^"]+)"/.exec(full.HTML)?.[1]?.replaceAll("&amp;", "&");
   // The same form for a first and a later sign-in: <site>/auth/confirm?next=…&token_hash=…&type=email
   expect(href).toMatch(

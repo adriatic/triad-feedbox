@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Tests the SQL scripts Nik pastes (task F3c), against the LOCAL Supabase
+# Tests the SQL scripts pasted into the Supabase SQL Editor (task F3c): Nik's,
+# in supabase/history/nik/, and the general set-up scripts in supabase/setup/
+# (task OSF2, section S), against the LOCAL Supabase
 # database in Docker only (container supabase_db_triad-feedbox). Never a
 # hosted project. Used by `npm run test:checks` and by the CI job `db`.
 #
@@ -12,7 +14,8 @@
 # then the O2 migration on prod and on preview, then the F6a migration (the
 # merge log and undo_merge) on prod and on preview, then the CT1 migration
 # (messages to the owner) on prod and on preview, then the OSF3 migration (a
-# key per message) on prod and on preview), runs every check where it
+# key per message) on prod and on preview; then, in section S, a new
+# installer's project through the four set-up steps), runs every check where it
 # should PASS and where it should FAIL, and every changing script where it
 # should refuse, and confirms that a refusal changed nothing.
 # It resets the local database at the start and at the end.
@@ -31,9 +34,18 @@ twice() { cat "$1" "$1"; }
 ok()   { CHECKS=$((CHECKS + 1)); echo "  ok   $1"; }
 bad()  { CHECKS=$((CHECKS + 1)); FAILURES=$((FAILURES + 1)); echo "  FAIL $1"; }
 
-# expect_check <check file> <PASS|FAIL> [sql to run first, in the same rolled-back transaction]
+# check_file <name or path>: a path is used as it is; a name is looked up in the
+# set-up checks (supabase/setup) and in Nik's checks (supabase/history/nik/checks, task OSF2).
+check_file() {
+  if [[ "$1" == */* ]]; then echo "$1"
+  elif [[ -f "supabase/setup/$1.sql" ]]; then echo "supabase/setup/$1.sql"
+  else echo "supabase/history/nik/checks/$1.sql"; fi
+}
+
+# expect_check <check name or file> <PASS|FAIL> [sql to run first, in the same rolled-back transaction]
 expect_check() {
-  local file="supabase/checks/$1.sql" want="$2" setup="${3:-}" out overall
+  local file want="$2" setup="${3:-}" out overall
+  file=$(check_file "$1")
   if [[ -n "$setup" ]]; then
     out=$(sql "begin; $setup; $(cat "$file") rollback;")
   else
@@ -121,15 +133,15 @@ person() {
     '$1@feedbox.test', now(), '{}'::jsonb, '{}'::jsonb, now(), now(),
     '', '', '', '', '', '', '', '')"
 }
-OWNER=supabase/production/owner-nik.sql
-APPLY_PREVIEW=supabase/apply/preview-board-owner-ids.sql
-APPLY_PROD=supabase/apply/prod-board-owner-ids.sql
-APPLY6A_PREVIEW=supabase/apply/preview-merge-undo.sql
-APPLY6A_PROD=supabase/apply/prod-merge-undo.sql
-APPLYCT1_PREVIEW=supabase/apply/preview-messages.sql
-APPLYCT1_PROD=supabase/apply/prod-messages.sql
-APPLYK_PREVIEW=supabase/apply/preview-message-key.sql
-APPLYK_PROD=supabase/apply/prod-message-key.sql
+OWNER=supabase/history/nik/production/owner-nik.sql
+APPLY_PREVIEW=supabase/history/nik/apply/preview-board-owner-ids.sql
+APPLY_PROD=supabase/history/nik/apply/prod-board-owner-ids.sql
+APPLY6A_PREVIEW=supabase/history/nik/apply/preview-merge-undo.sql
+APPLY6A_PROD=supabase/history/nik/apply/prod-merge-undo.sql
+APPLYCT1_PREVIEW=supabase/history/nik/apply/preview-messages.sql
+APPLYCT1_PROD=supabase/history/nik/apply/prod-messages.sql
+APPLYK_PREVIEW=supabase/history/nik/apply/preview-message-key.sql
+APPLYK_PROD=supabase/history/nik/apply/prod-message-key.sql
 
 echo "== A. Local database with the Lumen seed (marker: local), Feedbox v1 migration only"
 reset_v1
@@ -146,30 +158,30 @@ expect_check prod-board FAIL
 expect_refusal "seed again" "$(cat supabase/seed.sql)" "already exists"
 expect_refusal "seed pasted twice" "$(twice supabase/seed.sql)" "pasted twice"
 expect_refusal "migration again" "$(cat supabase/migrations/20261113000000_feedbox_v1.sql)" "already exists"
-expect_refusal "marker feedbox-preview again" "$(cat supabase/marker/feedbox-preview.sql)" "already marked as feedbox-preview"
-expect_refusal "marker feedbox-prod in preview" "$(cat supabase/marker/feedbox-prod.sql)" "already marked as feedbox-preview"
-expect_refusal "board script in preview" "$(cat supabase/production/board-feedbox.sql)" "marked feedbox-preview"
-expect_refusal "undo in preview" "$(cat supabase/production/undo-feedbox-v1.sql)" "has rows"
+expect_refusal "marker feedbox-preview again" "$(cat supabase/history/nik/marker/feedbox-preview.sql)" "already marked as feedbox-preview"
+expect_refusal "marker feedbox-prod in preview" "$(cat supabase/history/nik/marker/feedbox-prod.sql)" "already marked as feedbox-preview"
+expect_refusal "board script in preview" "$(cat supabase/history/nik/production/board-feedbox.sql)" "marked feedbox-preview"
+expect_refusal "undo in preview" "$(cat supabase/history/nik/production/undo-feedbox-v1.sql)" "has rows"
 expect_check prod-owner FAIL
 expect_refusal "owner script in preview" "$(cat $OWNER)" "marked feedbox-preview"
 
 echo "== B. An empty project, like feedbox-prod tonight (migration undone, no marker)"
 reset_v1 --no-seed
-expect_success "undo on the empty migration" "$(cat supabase/production/undo-feedbox-v1.sql)"
+expect_success "undo on the empty migration" "$(cat supabase/history/nik/production/undo-feedbox-v1.sql)"
 expect_check prod-before-migration FAIL
-expect_refusal "marker feedbox-preview in prod" "$(cat supabase/marker/feedbox-preview.sql)" "no Feedbox tables"
+expect_refusal "marker feedbox-preview in prod" "$(cat supabase/history/nik/marker/feedbox-preview.sql)" "no Feedbox tables"
 expect_refusal "seed in prod (no Feedbox tables)" "$(cat supabase/seed.sql)" "does not exist"
-expect_refusal "marker feedbox-prod pasted twice" "$(twice supabase/marker/feedbox-prod.sql)" "pasted twice"
-expect_success "marker feedbox-prod" "$(cat supabase/marker/feedbox-prod.sql)"
-expect_refusal "marker feedbox-prod again" "$(cat supabase/marker/feedbox-prod.sql)" "already marked as feedbox-prod"
+expect_refusal "marker feedbox-prod pasted twice" "$(twice supabase/history/nik/marker/feedbox-prod.sql)" "pasted twice"
+expect_success "marker feedbox-prod" "$(cat supabase/history/nik/marker/feedbox-prod.sql)"
+expect_refusal "marker feedbox-prod again" "$(cat supabase/history/nik/marker/feedbox-prod.sql)" "already marked as feedbox-prod"
 expect_check prod-before-migration PASS
 expect_check prod-before-migration FAIL "create table public.boards (id int)"
 expect_check prod-after-migration FAIL
 expect_check prod-ready-for-board FAIL
 expect_check prod-board FAIL
 expect_check preview-seed FAIL
-expect_refusal "board script before the migration" "$(cat supabase/production/board-feedbox.sql)" "not applied"
-expect_refusal "undo when already undone" "$(cat supabase/production/undo-feedbox-v1.sql)" "already run"
+expect_refusal "board script before the migration" "$(cat supabase/history/nik/production/board-feedbox.sql)" "not applied"
+expect_refusal "undo when already undone" "$(cat supabase/history/nik/production/undo-feedbox-v1.sql)" "already run"
 
 echo "== C. feedbox-prod after the migration (M3)"
 expect_refusal "migration pasted twice (no guard in the migration: Postgres's own error)" "$(twice supabase/migrations/20261113000000_feedbox_v1.sql)" "already exists"
@@ -186,20 +198,20 @@ expect_check prod-before-migration FAIL
 expect_check prod-board FAIL
 expect_check preview-seed FAIL
 expect_refusal "migration again" "$(cat supabase/migrations/20261113000000_feedbox_v1.sql)" "already exists"
-expect_refusal "undo pasted twice" "$(twice supabase/production/undo-feedbox-v1.sql)" "pasted twice"
+expect_refusal "undo pasted twice" "$(twice supabase/history/nik/production/undo-feedbox-v1.sql)" "pasted twice"
 expect_check prod-after-migration PASS
 
 echo "== D. feedbox-prod with its board (M3)"
-expect_refusal "board script pasted twice" "$(twice supabase/production/board-feedbox.sql)" "pasted twice"
+expect_refusal "board script pasted twice" "$(twice supabase/history/nik/production/board-feedbox.sql)" "pasted twice"
 expect_check prod-ready-for-board PASS
-expect_success "board script" "$(cat supabase/production/board-feedbox.sql)"
+expect_success "board script" "$(cat supabase/history/nik/production/board-feedbox.sql)"
 expect_check prod-board PASS
 expect_check prod-board FAIL "update public.boards set tagline = 'Something else'"
 expect_check prod-board FAIL "insert into public.boards (slug, name) values ('other', 'Other')"
 expect_check prod-ready-for-board FAIL
 expect_check prod-after-migration FAIL
-expect_refusal "board script again" "$(cat supabase/production/board-feedbox.sql)" "already has a board"
-expect_refusal "undo with the board" "$(cat supabase/production/undo-feedbox-v1.sql)" "has rows"
+expect_refusal "board script again" "$(cat supabase/history/nik/production/board-feedbox.sql)" "already has a board"
+expect_refusal "undo with the board" "$(cat supabase/history/nik/production/undo-feedbox-v1.sql)" "has rows"
 
 echo "== F. feedbox-prod with its board: Nik signs in, then becomes its owner (O1)"
 expect_check prod-owner FAIL
@@ -359,7 +371,7 @@ expect_check preview-board-owner-ids PASS
 expect_refusal "O2 preview script on the full local database" "$(cat $APPLY_PREVIEW)" "already exists"
 
 echo "== J. feedbox-preview: Nik becomes an owner of lumen (task F6)"
-NIK=supabase/preview/owner-nik.sql
+NIK=supabase/history/nik/preview/owner-nik.sql
 expect_check preview-owner-nik FAIL
 expect_refusal "preview owner script with no Nik I." "$(cat $NIK)" "no person outside the Lumen people"
 expect_success "Nik signs in on the Preview (test person)" "$(person j-nik)"
@@ -442,9 +454,10 @@ echo "   After CT1 the older preview check no longer matches (the fingerprint no
 expect_check preview-merge-undo FAIL
 
 echo "== K. Removing a person on request (task F6): the template, and a copy for one request"
-REMOVE=supabase/people/remove-person.sql
+REMOVE=supabase/history/nik/people/remove-person.sql
 COPIES=$(mktemp -d)
-trap 'rm -rf "$COPIES" supabase/checks/zz-person-removal-test.sql' EXIT
+trap 'rm -rf "$COPIES"' EXIT
+REMOVAL_CHECK="$COPIES/person-removal-test.sql"
 OFFLINE_BASE=$(sql "select vote_count || '/' || comment_count from public.ideas where title = 'Offline mode'")
 # A copy for one request: only the two values in the block "request" change (tests/sql-files.test.ts).
 copy_for() { # <template> <project> <person id> <out>
@@ -461,26 +474,26 @@ expect_success "Del votes for an idea that Nik then merges (Del's vote is in the
   $(act_as j-nik) select public.merge_ideas((select id from public.ideas where title = 'K merge source'), (select id from public.ideas where title = 'K merge target'))"
 DEL=$(sql "select id from auth.users where email = 'k-del@feedbox.test'")
 copy_for "$REMOVE" feedbox-preview "$DEL" "$COPIES/remove.sql"
-copy_for supabase/checks/person-removal.sql feedbox-preview "$DEL" supabase/checks/zz-person-removal-test.sql
+copy_for supabase/history/nik/checks/person-removal.sql feedbox-preview "$DEL" "$REMOVAL_CHECK"
 copy_for "$REMOVE" feedbox-prod "$DEL" "$COPIES/remove-prod.sql"
 expect_refusal "removal template as it is" "$(cat $REMOVE)" "this is the template"
 expect_check person-removal FAIL
 echo "   Before the removal, the copy of the check says what is still there:"
-expect_check zz-person-removal-test FAIL
+expect_check "$REMOVAL_CHECK" FAIL
 expect_refusal "removal copy for feedbox-prod, run in feedbox-preview" "$(cat $COPIES/remove-prod.sql)" "only for feedbox-prod"
 expect_refusal "removal copy, migration changed" "grant insert on public.ideas to anon; $(cat $COPIES/remove.sql)" "does not match the reviewed Feedbox v1, O2, F6a and CT1 migrations"
 expect_refusal "removal copy, the person owns a board" "insert into public.board_owners (board_id, user_id) select b.id, '$DEL' from public.boards b where b.slug = 'lumen'; $(cat $COPIES/remove.sql)" "owns 1 board"
 expect_refusal "removal copy, another idea was merged into the person's idea" "insert into public.ideas (board_id, author_id, title) select b.id, u.id, 'K merged into Del' from public.boards b, auth.users u where b.slug = 'lumen' and u.email = 'j-nik@feedbox.test'; update public.ideas set merged_into_id = (select id from public.ideas where title = 'K idea by Del') where title = 'K merged into Del'; $(cat $COPIES/remove.sql)" "merged into ideas by this person"
 expect_refusal "removal copy pasted twice" "$(twice $COPIES/remove.sql)" "pasted twice into one query: then nothing was changed"
 expect_success "removal copy" "$(cat $COPIES/remove.sql)"
-expect_check zz-person-removal-test PASS
+expect_check "$REMOVAL_CHECK" PASS
 OFFLINE_AFTER=$(sql "select vote_count || '/' || comment_count from public.ideas where title = 'Offline mode'")
 if [[ -n "$OFFLINE_BASE" && "$OFFLINE_AFTER" == "$OFFLINE_BASE" ]]; then
   ok "the counts follow: Offline mode is back to $OFFLINE_BASE votes/comments without Del's vote and comment"
 else
   bad "the counts on Offline mode: $OFFLINE_AFTER after the removal (expected $OFFLINE_BASE, as before Del)"
 fi
-expect_check zz-person-removal-test FAIL "update triad.project set name = 'feedbox-prod'"
+expect_check "$REMOVAL_CHECK" FAIL "update triad.project set name = 'feedbox-prod'"
 MERGE_LEFT=$(sql "select count(*) from public.idea_merge_votes mv join public.idea_merges m on m.id = mv.merge_id join public.ideas s on s.id = m.source_id where s.title = 'K merge source'")
 if [[ "$MERGE_LEFT" == "1" ]]; then
   ok "the merge log keeps Nik's own vote on the merged idea, and Del's is gone"
@@ -511,16 +524,16 @@ if [[ "$N2_COUNT" == "1" ]]; then ok "the message is stored once"; else bad "'N2
 echo "   Removing a person still works after OSF3 (the template accepts both fingerprints):"
 N2=$(sql "select id from auth.users where email = 'n2-member@feedbox.test'")
 copy_for "$REMOVE" feedbox-preview "$N2" "$COPIES/remove-n2.sql"
-copy_for supabase/checks/person-removal.sql feedbox-preview "$N2" supabase/checks/zz-person-removal-test.sql
-expect_check zz-person-removal-test FAIL
+copy_for supabase/history/nik/checks/person-removal.sql feedbox-preview "$N2" "$REMOVAL_CHECK"
+expect_check "$REMOVAL_CHECK" FAIL
 expect_success "removal copy after OSF3" "$(cat $COPIES/remove-n2.sql)"
-expect_check zz-person-removal-test PASS
+expect_check "$REMOVAL_CHECK" PASS
 N2_LEFT=$(sql "select count(*) from public.messages where body = 'N2 sent twice'")
 if [[ "$N2_LEFT" == "0" ]]; then ok "the person's message, with its key, is gone"; else bad "messages left: $N2_LEFT (expected 0)"; fi
 expect_check preview-message-key PASS
 echo "   After OSF3 the older preview check no longer matches (the fingerprint now includes the message key):"
 expect_check preview-messages FAIL
-rm -rf "$COPIES" supabase/checks/zz-person-removal-test.sql
+rm -rf "$COPIES"
 
 echo "== M. The local database as supabase db reset builds it up to the F6a migration (feedbox-preview before task CT1)"
 reset_f6a
@@ -544,6 +557,118 @@ echo "   The migration files give the same database as the pasted scripts:"
 expect_check preview-message-key PASS
 expect_check preview-message-key-before FAIL
 expect_refusal "OSF3 preview script on the full local database" "$(cat $APPLYK_PREVIEW)" "already exists"
+
+echo "== S. A new installer's project (task OSF2): the general set-up scripts in supabase/setup"
+# A fresh project after step 2: every migration applied, no marker, no board, nobody signed in.
+reset --no-seed
+MARK=supabase/setup/project-marker.sql
+BOARD=supabase/setup/board.sql
+FIRST=supabase/setup/first-owner.sql
+SETUP=$(mktemp -d)
+# fill <file> <key> <value> [<key> <value> ...]: the file's text with the values typed into its
+# block "values", as an installer does in the SQL Editor. A key is a variable (v_slug) in a
+# changing script, or a column (slug) in a check.
+fill() {
+  python3 - "$@" <<'PY'
+import re, sys
+path, pairs = sys.argv[1], sys.argv[2:]
+text = open(path).read()
+start, end = text.index("-- values:begin"), text.index("-- values:end")
+block = text[start:end]
+for key, value in zip(pairs[::2], pairs[1::2]):
+    value = value.replace("'", "''")
+    block, n1 = re.subn(r"(\b%s\s+constant text := )''" % re.escape(key), lambda m: m.group(1) + "'" + value + "'", block)
+    block, n2 = re.subn(r"''(::text as %s\b)" % re.escape(key), lambda m: "'" + value + "'" + m.group(1), block)
+    if n1 + n2 != 1:
+        sys.exit("fill: no value %s in %s" % (key, path))
+sys.stdout.write(text[:start] + block + text[end:])
+PY
+}
+# filled <check name> <key> <value> ...: a copy of a set-up check with its values, as a file.
+filled() { local name="$1"; shift; fill "supabase/setup/$name.sql" "$@" > "$SETUP/$name.sql"; echo "$SETUP/$name.sql"; }
+both() { printf '%s\n%s\n' "$1" "$1"; }
+
+BOARD_VALUES=(v_for myapp-prod v_slug myapp v_name "Nik's & Co <App>" v_tagline "Ideas & votes" v_intro "Post an idea; vote for <yours>.")
+BOARD_CHECK=(project myapp-prod slug myapp name "Nik's & Co <App>" tagline "Ideas & votes" intro "Post an idea; vote for <yours>.")
+
+echo "   Step 1, the project marker:"
+expect_check supabase/setup/project-marker-check.sql FAIL
+expect_check "$(filled project-marker-check project myapp-prod)" FAIL
+expect_refusal "board script before the marker" "$(fill $BOARD "${BOARD_VALUES[@]}")" "no project marker"
+expect_refusal "marker, the name left empty" "$(cat $MARK)" "project name in the block \"values\" at the top is empty"
+expect_refusal "marker, a name with capitals" "$(fill $MARK v_name MyApp)" "is not 2 to 40 lowercase"
+expect_refusal "marker, the name local" "$(fill $MARK v_name local)" "kept for the local database"
+expect_refusal "marker pasted twice" "$(both "$(fill $MARK v_name myapp-prod)")" "pasted twice into one query. Nothing was changed: the whole query is undone"
+expect_success "marker myapp-prod" "$(fill $MARK v_name myapp-prod)"
+expect_check "$(filled project-marker-check project myapp-prod)" PASS
+expect_check "$(filled project-marker-check project myapp-preview)" FAIL
+expect_check supabase/setup/project-marker-check.sql FAIL
+expect_check "$(filled project-marker-check project myapp-prod)" FAIL "grant usage on schema triad to anon"
+expect_check "$(filled project-marker-check project myapp-prod)" FAIL "alter table triad.project disable row level security"
+expect_check "$(filled project-marker-check project myapp-prod)" FAIL "grant select on triad.project to authenticated"
+expect_refusal "marker again" "$(fill $MARK v_name myapp-prod)" "already marked as myapp-prod"
+expect_refusal "marker again, another name" "$(fill $MARK v_name myapp-preview)" "already marked as myapp-prod"
+
+echo "   Step 3, the board (step 2, the migrations, ran with the reset):"
+expect_check "$(filled board-check "${BOARD_CHECK[@]}")" FAIL
+expect_refusal "board, values left empty" "$(cat $BOARD)" "missing: project, slug, name"
+expect_refusal "board, the slug not allowed" "$(fill $BOARD v_for myapp-prod v_slug "My App" v_name MyApp)" "is not 2 to 40 lowercase"
+expect_refusal "board, a name of 81 characters" "$(fill $BOARD v_for myapp-prod v_slug myapp v_name "$(printf 'x%.0s' {1..81})")" "too long"
+expect_refusal "board, another project's name" "$(fill $BOARD v_for myapp-preview v_slug myapp v_name MyApp)" "marked myapp-prod, not myapp-preview"
+expect_refusal "board, a migration changed" "grant insert on public.ideas to anon; $(fill $BOARD "${BOARD_VALUES[@]}")" "does not match the Feedbox migrations"
+expect_refusal "board, the OSF3 migration missing" "drop index public.messages_author_client_key_idx; alter table public.messages drop column client_key; $(fill $BOARD "${BOARD_VALUES[@]}")" "does not match the Feedbox migrations"
+expect_refusal "board, no migration applied" "drop table public.boards cascade; $(fill $BOARD "${BOARD_VALUES[@]}")" "not applied"
+expect_refusal "board pasted twice" "$(both "$(fill $BOARD "${BOARD_VALUES[@]}")")" "pasted twice into one query. Nothing was changed: the whole query is undone"
+expect_success "board myapp (with ', & and < in its text)" "$(fill $BOARD "${BOARD_VALUES[@]}")"
+expect_check "$(filled board-check "${BOARD_CHECK[@]}")" PASS
+expect_check "$(filled board-check "${BOARD_CHECK[@]}")" FAIL "update public.boards set tagline = 'Something else'"
+expect_check "$(filled board-check project myapp-prod slug myapp name "Nik's & Co <App>" tagline "Ideas & votes" intro "")" FAIL
+expect_check "$(filled board-check project myapp-prod slug other name Other)" FAIL
+expect_check "$(filled board-check project myapp-preview slug myapp name "Nik's & Co <App>" tagline "Ideas & votes" intro "Post an idea; vote for <yours>.")" FAIL
+expect_check "$(filled board-check "${BOARD_CHECK[@]}")" FAIL "grant insert on public.ideas to anon"
+expect_refusal "board again" "$(fill $BOARD "${BOARD_VALUES[@]}")" "already has a board \"myapp\""
+
+echo "   Step 4, the first owner:"
+OWNER_VALUES=(v_for myapp-prod v_slug myapp v_email "S-Owner@Feedbox.test")
+OWNER_CHECK=(project myapp-prod slug myapp email s-owner@feedbox.test)
+expect_check "$(filled first-owner-check "${OWNER_CHECK[@]}")" FAIL
+expect_refusal "first owner, values left empty" "$(cat $FIRST)" "missing: project, slug, email"
+expect_refusal "first owner, not an email address" "$(fill $FIRST v_for myapp-prod v_slug myapp v_email s-owner)" "has no \"@\""
+expect_refusal "first owner, nobody signed in yet" "$(fill $FIRST "${OWNER_VALUES[@]}")" "nobody signs in with the email address"
+expect_success "the owner signs in for the first time (test person, no display name yet)" "$(person s-owner)"
+expect_refusal "first owner, no display name yet" "$(fill $FIRST "${OWNER_VALUES[@]}")" "has no display name yet"
+expect_success "the owner sets a display name" "update public.profiles set display_name = 'Sam Owner' where id = (select id from auth.users where email = 's-owner@feedbox.test')"
+expect_success "another person signs in and sets a name" "$(person s-other); update public.profiles set display_name = 'Olga Other' where id = (select id from auth.users where email = 's-other@feedbox.test')"
+expect_refusal "first owner, no such board" "$(fill $FIRST v_for myapp-prod v_slug other v_email s-owner@feedbox.test)" "no board \"other\""
+expect_refusal "first owner, another project's name" "$(fill $FIRST v_for myapp-preview v_slug myapp v_email s-owner@feedbox.test)" "marked myapp-prod, not myapp-preview"
+expect_refusal "first owner, no marker" "drop table triad.project; $(fill $FIRST "${OWNER_VALUES[@]}")" "no project marker"
+expect_refusal "first owner, a migration changed" "grant insert on public.ideas to anon; $(fill $FIRST "${OWNER_VALUES[@]}")" "does not match the Feedbox migrations"
+expect_refusal "first owner, the board has an owner already" "insert into public.board_owners (board_id, user_id) select b.id, u.id from public.boards b, auth.users u where b.slug = 'myapp' and u.email = 's-other@feedbox.test'; $(fill $FIRST "${OWNER_VALUES[@]}")" "already has 1 owner"
+expect_refusal "first owner pasted twice" "$(both "$(fill $FIRST "${OWNER_VALUES[@]}")")" "pasted twice into one query. Nothing was changed: the whole query is undone"
+S_OUT=$(sql "$(fill $FIRST v_for myapp-prod v_slug myapp v_email nobody@feedbox.test)")
+if printf '%s' "$S_OUT" | grep -q 'Refused' && ! printf '%s' "$S_OUT" | grep -qi 'nobody@feedbox.test'; then
+  ok "a refusal never repeats the email address"
+else
+  bad "a refusal repeated the email address, or did not refuse: $S_OUT"
+fi
+expect_success "first owner (the email typed with capitals)" "$(fill $FIRST "${OWNER_VALUES[@]}")"
+expect_check "$(filled first-owner-check "${OWNER_CHECK[@]}")" PASS
+S_OUT=$(sql "$(cat "$(filled first-owner-check "${OWNER_CHECK[@]}")")")
+if ! printf '%s' "$S_OUT" | grep -qi 's-owner@feedbox.test'; then ok "the check never shows the email address"; else bad "the check showed the email address"; fi
+expect_check "$(filled first-owner-check project myapp-prod slug myapp email s-other@feedbox.test)" FAIL
+expect_check "$(filled first-owner-check "${OWNER_CHECK[@]}")" FAIL "delete from public.board_owners"
+expect_check "$(filled first-owner-check "${OWNER_CHECK[@]}")" FAIL "insert into public.board_owners (board_id, user_id) select b.id, u.id from public.boards b, auth.users u where b.slug = 'myapp' and u.email = 's-other@feedbox.test'"
+expect_check "$(filled first-owner-check "${OWNER_CHECK[@]}")" FAIL "update public.profiles set display_name = null where id = (select id from auth.users where email = 's-owner@feedbox.test')"
+expect_check "$(filled first-owner-check "${OWNER_CHECK[@]}")" FAIL "update triad.project set name = 'myapp-preview'"
+expect_check "$(filled first-owner-check "${OWNER_CHECK[@]}")" FAIL "grant insert on public.ideas to anon"
+expect_check "$(filled board-check "${BOARD_CHECK[@]}")" PASS
+expect_refusal "first owner again" "$(fill $FIRST "${OWNER_VALUES[@]}")" "already has 1 owner"
+echo "   The owner functions work for the new owner: Sam posts an idea and moves it to Planned."
+expect_success "Sam posts an idea and plans it" "insert into public.ideas (board_id, author_id, title) select b.id, u.id, 'S first idea' from public.boards b, auth.users u where b.slug = 'myapp' and u.email = 's-owner@feedbox.test'; $(act_as s-owner) set local role authenticated; select public.set_idea_status((select id from public.ideas where title = 'S first idea'), 'planned')"
+S_STATUS=$(sql "select status from public.ideas where title = 'S first idea'")
+if [[ "$S_STATUS" == "planned" ]]; then ok "the idea is Planned"; else bad "the idea's status: '$S_STATUS' (expected planned)"; fi
+expect_refusal "another person cannot change the status" "$(act_as s-other) set local role authenticated; select public.set_idea_status((select id from public.ideas where title = 'S first idea'), 'open')" "owner"
+rm -rf "$SETUP"
 
 echo "== E. Back to the normal local database"
 reset

@@ -2,9 +2,9 @@
 # =============================================================================
 # scripts/triad-ready.sh: is TRIAD ready on this Mac? (task T1)
 #
-# Claude Code runs it at the end of a task when the task asks; you may run it yourself in a new Terminal tab.
+# Claude Code runs it at the end of a task when the task asks; you may run it yourself in a new Terminal tab:
 #
-#   /Users/nikolajivancic/Work/triad-feedbox/scripts/triad-ready.sh
+#   scripts/triad-ready.sh        (from the project folder, or with its full path)
 #
 # It prints one line per check, PASS or FAIL, the check's name and what it
 # found. Every FAIL line also says what to do. The last line is
@@ -19,8 +19,35 @@
 # The pieces it checks come from "The whole architecture" in the Obsidian note
 # TRIAD/TRIAD setup.md and from CLAUDE.md.
 #
+# YOUR SETTINGS (task OSF2). This script holds no one's paths, accounts or
+# addresses. It reads them from a settings file on your own computer, outside
+# the repository and never committed: ~/.config/triad/triad-ready.conf (or the
+# file TRIAD_SETTINGS names). Make it once from the example next to this
+# script, then type your values into it:
+#
+#   mkdir -p ~/.config/triad
+#   cp scripts/triad-ready.example.conf ~/.config/triad/triad-ready.conf
+#
+# One line per setting, NAME=value; lines starting with # are comments. The
+# file is read, never run. No key, token or password belongs in it. If the
+# file or a setting is missing, the script says which, runs no check and ends
+# with NOT READY.
+#   TRIAD_PROJECT_DIR      the project folder (a clone of TRIAD_REPO)
+#   TRIAD_REPO             the project's GitHub repository, owner/name
+#   TRIAD_REPORTS_DIR      the reports folder (the working copy of TRIAD_REPORTS_REPO)
+#   TRIAD_REPORTS_REPO     the private reports repository, owner/name
+#   TRIAD_VAULT_DIR        the Obsidian vault (with TRIAD/TRIAD setup.md)
+#   TRIAD_GH               the GitHub CLI program
+#   TRIAD_PROD_URL         the Production address of the app
+#   TRIAD_PREVIEW_NAME     the Preview Supabase project's name
+#   TRIAD_PREVIEW_REF      the Preview Supabase project's ID
+#   TRIAD_PROD_NAME        the Production Supabase project's name
+#   TRIAD_PROD_REF         the Production Supabase project's ID
+#
 # Overrides, FOR TESTING ONLY (they point a check at a wrong place, so that
-# each FAIL message can be shown). Nik never sets them.
+# each FAIL message can be shown). A variable with a setting's name also wins
+# over the settings file. You never set them.
+#   TRIAD_SETTINGS         the settings file (default ~/.config/triad/triad-ready.conf)
 #   TRIAD_TIMEOUT          seconds per network check (default 10)
 #   TRIAD_CLAUDE_APP       Claude desktop app program
 #                          (default /Applications/Claude.app/Contents/MacOS/Claude)
@@ -28,46 +55,72 @@
 #                          (default /Applications/Google Chrome.app/Contents/MacOS/Google Chrome)
 #   TRIAD_CLAUDE_CMD       Claude Code command (default: claude, else ~/.local/bin/claude)
 #   TRIAD_NODE_CMD         Node.js command (default: node)
-#   TRIAD_PROJECT_DIR      project folder (default /Users/nikolajivancic/Work/triad-feedbox)
-#   TRIAD_REPO             GitHub repository (default adriatic/triad-feedbox)
-#   TRIAD_REPORTS_DIR      reports folder (default /Users/nikolajivancic/CC reports and tasks)
-#   TRIAD_VAULT_DIR        Obsidian vault (default /Users/nikolajivancic/Obsidian/pact-web)
 #   TRIAD_DOCKER_CMD       Docker command (default: docker)
-#   TRIAD_GH               GitHub CLI program (default ~/gh-cli)
 #   TRIAD_MAIN_BRANCH      main branch (default main)
-#   TRIAD_REPORTS_REPO     private reports repository (default adriatic/triad-reports)
 #   TRIAD_REQUIRED_CHECKS  required checks on main (default "lint typecheck unit db e2e Vercel")
-#   TRIAD_PROD_URL         Production address (default https://triad-feedbox-delta.vercel.app)
-#   TRIAD_PREVIEW_REF      feedbox-preview project ID (default qrbeiveyomidfafivuta)
-#   TRIAD_PREVIEW_URL      address asked for feedbox-preview
+#   TRIAD_PREVIEW_URL      address asked for the Preview project
 #                          (default https://<TRIAD_PREVIEW_REF>.supabase.co/auth/v1/health)
-#   TRIAD_PROD_REF         feedbox-prod project ID (default imlitxtkpvrcmijgdsrw)
-#   TRIAD_PROD_SUPABASE_URL address asked for feedbox-prod
+#   TRIAD_PROD_SUPABASE_URL address asked for the Production project
 #                          (default https://<TRIAD_PROD_REF>.supabase.co/auth/v1/health)
 # =============================================================================
 
-HOME_DIR="/Users/nikolajivancic"
+# --- The settings file (task OSF2) ---------------------------------------------------------------
+SETTINGS_FILE="${TRIAD_SETTINGS:-$HOME/.config/triad/triad-ready.conf}"
+SETTING_NAMES="TRIAD_PROJECT_DIR TRIAD_REPO TRIAD_REPORTS_DIR TRIAD_REPORTS_REPO TRIAD_VAULT_DIR TRIAD_GH TRIAD_PROD_URL TRIAD_PREVIEW_NAME TRIAD_PREVIEW_REF TRIAD_PROD_NAME TRIAD_PROD_REF"
+if [ ! -f "$SETTINGS_FILE" ]; then
+  echo "FAIL Settings file: $SETTINGS_FILE does not exist, so this script does not know which project folder, repositories, addresses and Supabase projects to check."
+  echo "     Make it once from the example, then type your values into it (no key or password goes in it):"
+  echo "       mkdir -p ~/.config/triad"
+  echo "       cp scripts/triad-ready.example.conf ~/.config/triad/triad-ready.conf"
+  echo "     It needs one line NAME=value for each of: $SETTING_NAMES"
+  echo "NOT READY: the settings file is missing, so no check was run."
+  exit 1
+fi
+# Only lines NAME=value for the known settings are used; the file is read, never run.
+# A variable that is already set (a test override) wins over the file.
+while IFS= read -r LINE || [ -n "$LINE" ]; do
+  case "$LINE" in ''|'#'*) continue ;; esac
+  NAME="${LINE%%=*}"
+  VALUE="${LINE#*=}"
+  case " $SETTING_NAMES " in *" $NAME "*) ;; *) continue ;; esac
+  case "$VALUE" in \"*\") VALUE="${VALUE#\"}"; VALUE="${VALUE%\"}" ;; esac
+  case "$VALUE" in "~/"*) VALUE="$HOME/${VALUE#"~/"}" ;; esac
+  if [ -z "${!NAME+set}" ]; then printf -v "$NAME" '%s' "$VALUE"; fi
+done < "$SETTINGS_FILE"
+MISSING_SETTINGS=""
+for NAME in $SETTING_NAMES; do
+  [ -n "${!NAME:-}" ] || MISSING_SETTINGS="$MISSING_SETTINGS $NAME"
+done
+if [ -n "$MISSING_SETTINGS" ]; then
+  echo "FAIL Settings file: $SETTINGS_FILE has no value for:$MISSING_SETTINGS."
+  echo "     Add a line NAME=value for each (see scripts/triad-ready.example.conf)."
+  echo "NOT READY: settings are missing, so no check was run."
+  exit 1
+fi
+
 TIMEOUT="${TRIAD_TIMEOUT:-10}"
 case "$TIMEOUT" in ''|*[!0-9]*) TIMEOUT=10 ;; esac
 CLAUDE_APP="${TRIAD_CLAUDE_APP:-/Applications/Claude.app/Contents/MacOS/Claude}"
 CHROME_APP="${TRIAD_CHROME_APP:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 CLAUDE_CMD="${TRIAD_CLAUDE_CMD:-}"
 NODE_CMD="${TRIAD_NODE_CMD:-node}"
-PROJECT_DIR="${TRIAD_PROJECT_DIR:-$HOME_DIR/Work/triad-feedbox}"
-REPO="${TRIAD_REPO:-adriatic/triad-feedbox}"
-REPORTS_DIR="${TRIAD_REPORTS_DIR:-$HOME_DIR/CC reports and tasks}"
-VAULT_DIR="${TRIAD_VAULT_DIR:-$HOME_DIR/Obsidian/pact-web}"
+PROJECT_DIR="$TRIAD_PROJECT_DIR"
+REPO="$TRIAD_REPO"
+REPORTS_DIR="$TRIAD_REPORTS_DIR"
+VAULT_DIR="$TRIAD_VAULT_DIR"
 DOCKER_CMD="${TRIAD_DOCKER_CMD:-docker}"
-GH="${TRIAD_GH:-$HOME_DIR/gh-cli}"
+GH="$TRIAD_GH"
 MAIN_BRANCH="${TRIAD_MAIN_BRANCH:-main}"
-REPORTS_REPO="${TRIAD_REPORTS_REPO:-adriatic/triad-reports}"
+REPORTS_REPO="$TRIAD_REPORTS_REPO"
 REQUIRED_CHECKS="${TRIAD_REQUIRED_CHECKS:-lint typecheck unit db e2e Vercel}"
-PROD_URL="${TRIAD_PROD_URL:-https://triad-feedbox-delta.vercel.app}"
-PREVIEW_REF="${TRIAD_PREVIEW_REF:-qrbeiveyomidfafivuta}"
-PROD_REF="${TRIAD_PROD_REF:-imlitxtkpvrcmijgdsrw}"
+PROD_URL="$TRIAD_PROD_URL"
+PREVIEW_NAME="$TRIAD_PREVIEW_NAME"
+PREVIEW_REF="$TRIAD_PREVIEW_REF"
+PROD_NAME="$TRIAD_PROD_NAME"
+PROD_REF="$TRIAD_PROD_REF"
 
 # Common tool folders, in case the new Terminal tab has a short PATH.
-PATH="$PATH:$HOME_DIR/.local/bin:/opt/homebrew/bin:/usr/local/bin"
+PATH="$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin"
 export PATH
 
 TOTAL=0
@@ -129,7 +182,7 @@ fi
 
 # --- 4. Claude Code ----------------------------------------------------------------
 if [ -z "$CLAUDE_CMD" ]; then
-  if command -v claude >/dev/null 2>&1; then CLAUDE_CMD="claude"; else CLAUDE_CMD="$HOME_DIR/.local/bin/claude"; fi
+  if command -v claude >/dev/null 2>&1; then CLAUDE_CMD="claude"; else CLAUDE_CMD="$HOME/.local/bin/claude"; fi
 fi
 if limited "$TIMEOUT" "$CLAUDE_CMD" --version && grep -q "Claude Code" "$TMP_OUT"; then
   pass "Claude Code" "installed, version $(head -n 1 "$TMP_OUT" | sed 's/ (Claude Code)//')."
@@ -203,9 +256,9 @@ fi
 
 # --- 9. Obsidian vault and TRIAD folder -------------------------------------------------------
 if [ ! -d "$VAULT_DIR" ]; then
-  fail "Obsidian vault" "$VAULT_DIR does not exist. Open Obsidian and check that the vault pact-web is synced; tell Claude.ai."
+  fail "Obsidian vault" "$VAULT_DIR does not exist. Open Obsidian and check that the vault $(basename "$VAULT_DIR") is synced; tell Claude.ai."
 elif [ ! -f "$VAULT_DIR/TRIAD/TRIAD setup.md" ]; then
-  fail "Obsidian vault" "$VAULT_DIR exists but has no TRIAD/TRIAD setup.md. Open Obsidian and check that the vault pact-web is synced; tell Claude.ai."
+  fail "Obsidian vault" "$VAULT_DIR exists but has no TRIAD/TRIAD setup.md. Open Obsidian and check that the vault $(basename "$VAULT_DIR") is synced; tell Claude.ai."
 else
   pass "Obsidian vault" "$VAULT_DIR and its TRIAD folder (with TRIAD setup.md) exist."
 fi
@@ -328,7 +381,7 @@ else
   fail "Vercel build of $MAIN_BRANCH" "Vercel's state for branch $MAIN_BRANCH could not be read. Tell Claude Code."
 fi
 
-# --- 18 and 19. Supabase feedbox-preview and feedbox-prod -----------------------------------------------
+# --- 18 and 19. The Supabase Preview and Production projects --------------------------------------------
 # Only the public address is used, with no key: a project's address that is up
 # answers 401 "No API key found in request". The database itself is not looked
 # at. Project IDs: Obsidian note TRIAD/Important URLs.md, section Supabase.
@@ -344,9 +397,9 @@ supabase_check() { # <check name> <project name> <project ID> <address>
     fail "$1" "the address of project $3 does not answer (no network, wrong project ID, or Supabase down). Check https://status.supabase.com and the Supabase dashboard, then tell Claude.ai."
   fi
 }
-supabase_check "Supabase feedbox-preview" feedbox-preview "$PREVIEW_REF" \
+supabase_check "Supabase Preview project" "$PREVIEW_NAME" "$PREVIEW_REF" \
   "${TRIAD_PREVIEW_URL:-https://$PREVIEW_REF.supabase.co/auth/v1/health}"
-supabase_check "Supabase feedbox-prod" feedbox-prod "$PROD_REF" \
+supabase_check "Supabase Production project" "$PROD_NAME" "$PROD_REF" \
   "${TRIAD_PROD_SUPABASE_URL:-https://$PROD_REF.supabase.co/auth/v1/health}"
 
 # --- Overall ---------------------------------------------------------------------------------------------------

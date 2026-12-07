@@ -37,14 +37,14 @@ Every task that changes how the parts connect (a new path, a new service, a key,
 ## Database
 - Supabase projects were created with "Automatically expose new tables" ON and "Enable automatic RLS" OFF. So every migration revokes the default grants, grants explicitly, and enables RLS on every table it creates: revoke all from anon and authenticated, grant back only what is needed (column by column for writes), enable RLS, add policies. Every security definer function: `set search_path = ''` and full schema names.
 - One migration per database task in `supabase/migrations/`. It must run as one script in the Supabase SQL Editor (no psql commands).
-- `supabase/seed.sql` (Lumen) is for local and feedbox-preview only. `supabase/production/` holds the few rows feedbox-prod needs.
+- `supabase/seed.sql` (Lumen) is for local and feedbox-preview only. `supabase/history/nik/production/` holds the few rows feedbox-prod needs.
 - Tests: `supabase/tests/NN_name.sql`, each in a transaction that is rolled back, sharing `supabase/tests/_helpers.psql`. Test boards never use the slug `lumen`.
 - **A migration is never edited after it has run on feedbox-preview**, not even its comment lines: production must get exactly the file that ran on Preview (`tests/sql-files.test.ts` pins its sha256). A fix is a new migration.
 
 ## SQL scripts in this project
 The rule "SQL is code" is in TRIAD.md. Here, how Feedbox follows it:
-- **Which project:** SQL cannot tell feedbox-preview from feedbox-prod (Supabase exposes no project name or ref), so each hosted project holds a marker row in `triad.project`, set once with `supabase/marker/feedbox-preview.sql` or `supabase/marker/feedbox-prod.sql`; the local database is marked `local` by `supabase/marker/local.sql` on every reset. Every check, and every changing script, reads the marker first and refuses in the wrong project.
-- **Check scripts** (`supabase/checks/<project>-<moment>.sql`):
+- **Which project:** SQL cannot tell feedbox-preview from feedbox-prod (Supabase exposes no project name or ref), so each hosted project holds a marker row in `triad.project`, set once with `supabase/history/nik/marker/feedbox-preview.sql` or `supabase/history/nik/marker/feedbox-prod.sql`; the local database is marked `local` by `supabase/marker/local.sql` on every reset. Every check, and every changing script, reads the marker first and refuses in the wrong project.
+- **Check scripts** (`supabase/history/nik/checks/<project>-<moment>.sql`):
   - ONE read-only `SELECT`, with no `$` quoting and no statement that changes anything.
   - It never errors when an object is missing; tables that may not exist are read through `query_to_xml` behind a `to_regclass` test.
   - Row 1 checks the project marker. Row 0 is the overall `PASS`/`FAIL`. Columns `n`, `check_name`, `result` (`PASS` or `FAIL`) and `message`, in plain words: what was found and what was expected.
