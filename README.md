@@ -8,6 +8,8 @@ Status: version 1. The board, idea pages, posting, voting, comments, sign-in by 
 
 **To install your own Feedbox, follow [INSTALL.md](INSTALL.md).** What Feedbox always keeps (one vote per person per idea, nothing lost in a merge, and more), each rule with the test that proves it: [docs/INVARIANTS.md](docs/INVARIANTS.md). The rest of this file describes what Feedbox does and how it is built and tested.
 
+What changed in each version: [CHANGELOG.md](CHANGELOG.md). To help: [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem privately: [SECURITY.md](SECURITY.md).
+
 ## Run it locally
 
 Needs Node 24 (see `.nvmrc`) and, for the local database, Docker. The app reads four settings, all explained in [`.env.example`](.env.example): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (never a secret key), `FEEDBOX_BOARD_SLUG` (the one board this deployment shows, `lumen` locally) and, optionally, `NEXT_PUBLIC_SITE_URL`. A missing setting stops the app with `Missing environment variable <NAME>`.
@@ -39,7 +41,7 @@ For a test project only, [`supabase/seed.sql`](supabase/seed.sql) adds the demo 
 
 `npm run test:checks` runs every set-up script and check against the local database in each state they can meet, wrong ones too (CI job `db`); a later migration updates the fingerprint the scripts expect, in the same pull request.
 
-**The author's deployment, as the example:** Feedbox's own Supabase projects are `feedbox-preview` (with the demo board `lumen`) and `feedbox-prod` (the board `feedbox`), on Vercel at https://triad-feedbox-delta.vercel.app. They were set up before these general scripts existed, with scripts made for them; those are kept unchanged in [`supabase/history/nik/`](supabase/history/nik/), whose README says which of them still run there. Their dashboard settings are recorded in [docs/dashboard-settings.md](docs/dashboard-settings.md).
+**The author's deployment, as the example:** Feedbox's own Supabase projects are `feedbox-preview` (with the demo board `lumen`) and `feedbox-prod` (the board `feedbox`), on Vercel at https://feedbox.pactresearch.net (the earlier address https://triad-feedbox-delta.vercel.app still works). They were set up before these general scripts existed, with scripts made for them; those are kept unchanged in [`supabase/history/nik/`](supabase/history/nik/), whose README says which of them still run there. Their dashboard settings are recorded in [docs/dashboard-settings.md](docs/dashboard-settings.md).
 
 ## Contact the owner
 
@@ -101,7 +103,7 @@ The four settings of [`.env.example`](.env.example), each of type Config (none i
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase dashboard: the project's URL, `https://<project ID>.supabase.co` | feedbox-preview's | feedbox-prod's |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase dashboard, Project Settings, API Keys: the publishable key (`sb_publishable_...`) | feedbox-preview's | feedbox-prod's |
 | `FEEDBOX_BOARD_SLUG` | the board's slug (`supabase/setup/board.sql`) | `lumen` | `feedbox` |
-| `NEXT_PUBLIC_SITE_URL` | the Production address (optional; not set on Preview) | not set | `https://triad-feedbox-delta.vercel.app` |
+| `NEXT_PUBLIC_SITE_URL` | the Production address (optional; not set on Preview) | not set | `https://feedbox.pactresearch.net` |
 
 `NEXT_PUBLIC_` values are built into the code, so a deployment sees a changed setting only after it is built again: push a new commit, or use Redeploy in Vercel.
 
