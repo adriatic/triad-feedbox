@@ -6,7 +6,7 @@ It is built with Next.js, Supabase and Vercel, and is the worked example for an 
 
 Status: version 1. The board, idea pages, posting, voting, comments, sign-in by email link and the changelog are styled to the six designs in [`design/`](design/), and owners have their tools and the changelog editor (see "Owners" below).
 
-**To install your own Feedbox, follow [INSTALL.md](INSTALL.md).** The rest of this file describes what Feedbox does and how it is built and tested.
+**To install your own Feedbox, follow [INSTALL.md](INSTALL.md).** What Feedbox always keeps (one vote per person per idea, nothing lost in a merge, and more), each rule with the test that proves it: [docs/INVARIANTS.md](docs/INVARIANTS.md). The rest of this file describes what Feedbox does and how it is built and tested.
 
 ## Run it locally
 

@@ -34,6 +34,9 @@ The ruleset on `main` restricts deletions, blocks force pushes, requires a pull 
 ## Architecture description (task A1)
 Every task that changes how the parts connect (a new path, a new service, a key, or a rule in the "never" list) updates `docs/ARCHITECTURE.md` in the same pull request, and its report says so.
 
+## The rules Feedbox always keeps (task OSF4)
+A change that touches one of the rules in [`docs/INVARIANTS.md`](docs/INVARIANTS.md) keeps that file true and its tests passing, in the same pull request.
+
 ## Database
 - Supabase projects were created with "Automatically expose new tables" ON and "Enable automatic RLS" OFF. So every migration revokes the default grants, grants explicitly, and enables RLS on every table it creates: revoke all from anon and authenticated, grant back only what is needed (column by column for writes), enable RLS, add policies. Every security definer function: `set search_path = ''` and full schema names.
 - One migration per database task in `supabase/migrations/`. It must run as one script in the Supabase SQL Editor (no psql commands).
