@@ -33,7 +33,7 @@ npm run test:checks    # every set-up script and check, against the local databa
 
 ## Set up your own Feedbox
 
-**[INSTALL.md](INSTALL.md) is the guide**, step by step: first on your computer (with your own board and you as its owner, in about 15 minutes), then hosted on Supabase and Vercel, and how to remove a person on request. In short: a Supabase project with its sign-in settings; in its SQL Editor, the scripts in [`supabase/setup/`](supabase/setup/), each followed by its read-only check, and the five migrations; Vercel with the four settings of [`.env.example`](.env.example); then the first owner. Every value that is yours is typed in a dashboard or into a script's block "values"; nothing in the repository needs editing.
+**[INSTALL.md](INSTALL.md) is the guide**, step by step: first on your computer (with your own board and you as its owner, in about 15 minutes), then hosted on Supabase and Vercel, and how to remove a person on request. In short: a Supabase project with its sign-in settings; in its SQL Editor, the scripts in [`supabase/setup/`](supabase/setup/), each followed by its read-only check, and the six migrations; Vercel with the four settings of [`.env.example`](.env.example); then the first owner. Every value that is yours is typed in a dashboard or into a script's block "values"; nothing in the repository needs editing.
 
 For a test project only, [`supabase/seed.sql`](supabase/seed.sql) adds the demo board `lumen` with invented people, ideas and votes (after the migrations; the local database gets it on every reset).
 

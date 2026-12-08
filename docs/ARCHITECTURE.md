@@ -8,6 +8,7 @@ Every statement names the file it comes from, so it can be checked line by line.
 - **the O2 migration** means `supabase/migrations/20261118000000_board_owner_ids.sql` (task O2, decision F5-D1);
 - **the CT1 migration** means `supabase/migrations/20261119120000_messages.sql` (task CT1, messages to the owner);
 - **the OSF3 migration** means `supabase/migrations/20261206130000_message_key.sql` (task OSF3, a message sent twice is stored once);
+- **the OSF4c migration** means `supabase/migrations/20261208120000_post_key.sql` (task OSF4c, an idea or a comment posted twice is stored once);
 - **data.ts** means `lib/supabase/data.ts`.
 
 If this file and the code disagree, the code is right and this file has a fault. CLAUDE.md requires every task that changes how the parts connect to update this file in the same pull request.
@@ -36,7 +37,7 @@ If this file and the code disagree, the code is right and this file has a fault.
   - The vote button: `components/VoteButton.tsx`, `components/useVote.ts`.
   - The search box: `components/SearchBox.tsx`.
   - The sort menu: `components/SortMenu.tsx`.
-  - The forms: `app/ideas/new/PostIdeaForm.tsx`, `app/ideas/[id]/CommentForm.tsx`, `app/sign-in/SignInForm.tsx`, `app/auth/confirm/ConfirmForm.tsx`, `app/welcome/WelcomeForm.tsx`, and since task CT1 `app/contact/ContactForm.tsx` and `app/messages/MarkButton.tsx`.
+  - The forms: `app/ideas/new/PostIdeaForm.tsx`, `app/ideas/[id]/CommentForm.tsx` (since task OSF4c with the time limit of `components/useAnswerTimeLimit.ts`, 3.4), `app/sign-in/SignInForm.tsx`, `app/auth/confirm/ConfirmForm.tsx`, `app/welcome/WelcomeForm.tsx`, and since task CT1 `app/contact/ContactForm.tsx` and `app/messages/MarkButton.tsx`.
   - The header and footer, which know the current page: `components/Header.tsx`, `components/Footer.tsx`.
   - Dates: `components/LocalDate.tsx`.
   - Live updates for owners (task LU1): `components/LiveUpdates.tsx`, with its timing in `lib/live/poller.ts`. It asks the app's own `GET /api/changes`, never Supabase (3.12).
@@ -62,7 +63,7 @@ Next.js 16, App Router (`package.json`). It has five kinds of server code:
 
 Each hosted project has two parts the app uses: Postgres and Supabase Auth.
 
-**Postgres.** Everything is created by the migration, except the function `board_owner_ids`, which the O2 migration adds, the merge log with `undo_merge`, which the F6a migration (`supabase/migrations/20261118120000_merge_undo.sql`) adds, and the messages, which the CT1 migration adds. Line numbers below without a file name are those of the v1 migration.
+**Postgres.** Everything is created by the migration, except the function `board_owner_ids`, which the O2 migration adds, the merge log with `undo_merge`, which the F6a migration (`supabase/migrations/20261118120000_merge_undo.sql`) adds, the messages, which the CT1 migration adds, and the keys against storing a post twice: `messages.client_key` (the OSF3 migration) and `ideas.client_key` and `comments.client_key` (the OSF4c migration), each nullable, with a unique index on (author_id, client_key) for rows with a key, and written by signed-in people (3.4). Line numbers below without a file name are those of the v1 migration.
 
 - **Eight tables** (migration lines 36-148): `boards`, `profiles`, `board_owners`, `ideas`, `votes`, `comments`, `changelog_entries`, `changelog_items`.
 - **The merge log, two tables more** (F6a migration lines 44-71):
@@ -253,6 +254,12 @@ flowchart LR
    - cast the author's own vote (5d, lines 361-377), so a new idea starts with 1 vote;
    - raise `vote_count` (5e).
 6. The action redirects to `/ideas/<id>` (line 35). A refusal comes back to the form in words (`refusalMessage`, `lib/feedbox/screens.ts:83`).
+7. **A late answer, a broken connection, and a post sent twice (task OSF4c, the same as the contact form, 8).** The Post idea form and the comment form:
+   - after 10 seconds without an answer (`useAnswerTimeLimit` in `components/useAnswerTimeLimit.ts`, `ANSWER_TIME_LIMIT_MS` in `lib/feedbox/time-limit.ts`) say "Your idea has not been posted yet. Check the connection and try again; your text is kept." (or "Your comment …", `POST_NOT_SENT`), keep the text and make the button usable again; an answer that comes later still shows;
+   - catch a failed request (a broken connection) and say the same, keeping the text, instead of an error page;
+   - send a key (`crypto.randomUUID()`, hidden field `client_key`) made when the button is pressed, the same for every retry of the same text; a changed text, or the next comment after one is posted, gets a new key;
+   - on the server, `insertIdea` and `insertComment` (`lib/supabase/post-key.ts`) insert the key. The database refuses the same key twice from one person (23505 on `ideas_author_client_key_idx` or `comments_author_client_key_idx`), and that counts as posted: a comment is reported posted, and an idea goes to the stored idea's page (looked up by the key). On a database without the columns (the OSF4c migration not applied yet), PostgREST answers `PGRST204` and the row is posted again without the key, so the app works before and after the migration;
+   - the rate-limit trigger runs before the unique index, so a refused retry is not counted, and posting an idea casts the author's vote only when the idea is stored (`supabase/tests/16_post_key.sql`).
 
 ### 3.5 Voting and unvoting
 
@@ -488,6 +495,8 @@ Each rule names the test or check that guards it.
 **Built in task LU1:** live updates for owners on the board, Messages and the header count (1.1, 1.2, 2, 3.12, rule 23). Decided by Nik on 2026-11-28 at 5:23 PM: the page asks the Feedbox server every 5 seconds while it is open and visible; no Supabase Realtime. No database change.
 
 **Changed in task LU2:** live updates start from the marker the page was drawn with (3.12, points 4, 6 and 7), so a change made before a page's first answer is no longer missed until the next change; and `e2e/live.spec.ts` waits for the answer of the page it opened. Decided by Nik on 2026-12-04 at 3:44 PM (CM1b-D3). No database change.
+
+**Built in task OSF4c:** a time limit, kept text and a key per post for the Post idea and comment forms (1.3, 3.4 point 7), as task OSF3 did for messages. Decided by Nik on 2026-12-08 at 11:57 AM (OSF4b-D1 (A)).
 
 **Built in task OSF2:** settings and general set-up instead of the author's values (decisions OSF1-D1 and OSF1-D2, Nik, 2026-12-06 12:57 PM): `.env.example`; the general set-up scripts in `supabase/setup/` (6); the author's own scripts moved unchanged to `supabase/history/nik/`; a neutral local sender (1.4); the readiness check's settings in a file outside the repository (1.7).
 

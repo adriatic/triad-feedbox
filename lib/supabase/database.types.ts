@@ -100,14 +100,14 @@ isOneToOne: true
                   ]
                 },"comments": {
                   Row: {
-                    "author_id": string,"body": string,"created_at": string,"hidden_at": string | null,"hidden_by": string | null,"id": number,"idea_id": number,"moved_from_idea_id": number | null
+                    "author_id": string,"body": string,"client_key": string | null,"created_at": string,"hidden_at": string | null,"hidden_by": string | null,"id": number,"idea_id": number,"moved_from_idea_id": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string,"body": string,"created_at"?: string,"hidden_at"?: string | null,"hidden_by"?: string | null,"id"?: never,"idea_id": number,"moved_from_idea_id"?: number | null
+                    "author_id"?: string,"body": string,"client_key"?: string | null,"created_at"?: string,"hidden_at"?: string | null,"hidden_by"?: string | null,"id"?: never,"idea_id": number,"moved_from_idea_id"?: number | null
                   }
                   Update: {
-                    "author_id"?: string,"body"?: string,"created_at"?: string,"hidden_at"?: string | null,"hidden_by"?: string | null,"id"?: never,"idea_id"?: number,"moved_from_idea_id"?: number | null
+                    "author_id"?: string,"body"?: string,"client_key"?: string | null,"created_at"?: string,"hidden_at"?: string | null,"hidden_by"?: string | null,"id"?: never,"idea_id"?: number,"moved_from_idea_id"?: number | null
                   }
                   Relationships: [
                     {
@@ -208,14 +208,14 @@ isOneToOne: false
                   ]
                 },"ideas": {
                   Row: {
-                    "author_id": string,"board_id": string,"body": string,"comment_count": number,"created_at": string,"hidden_at": string | null,"hidden_by": string | null,"id": number,"merged_into_id": number | null,"shipped_at": string | null,"status": Database["public"]['Enums']["idea_status"],"status_changed_at": string,"title": string,"updated_at": string,"vote_count": number
+                    "author_id": string,"board_id": string,"body": string,"client_key": string | null,"comment_count": number,"created_at": string,"hidden_at": string | null,"hidden_by": string | null,"id": number,"merged_into_id": number | null,"shipped_at": string | null,"status": Database["public"]['Enums']["idea_status"],"status_changed_at": string,"title": string,"updated_at": string,"vote_count": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string,"board_id": string,"body"?: string,"comment_count"?: number,"created_at"?: string,"hidden_at"?: string | null,"hidden_by"?: string | null,"id"?: never,"merged_into_id"?: number | null,"shipped_at"?: string | null,"status"?: Database["public"]['Enums']["idea_status"],"status_changed_at"?: string,"title": string,"updated_at"?: string,"vote_count"?: number
+                    "author_id"?: string,"board_id": string,"body"?: string,"client_key"?: string | null,"comment_count"?: number,"created_at"?: string,"hidden_at"?: string | null,"hidden_by"?: string | null,"id"?: never,"merged_into_id"?: number | null,"shipped_at"?: string | null,"status"?: Database["public"]['Enums']["idea_status"],"status_changed_at"?: string,"title": string,"updated_at"?: string,"vote_count"?: number
                   }
                   Update: {
-                    "author_id"?: string,"board_id"?: string,"body"?: string,"comment_count"?: number,"created_at"?: string,"hidden_at"?: string | null,"hidden_by"?: string | null,"id"?: never,"merged_into_id"?: number | null,"shipped_at"?: string | null,"status"?: Database["public"]['Enums']["idea_status"],"status_changed_at"?: string,"title"?: string,"updated_at"?: string,"vote_count"?: number
+                    "author_id"?: string,"board_id"?: string,"body"?: string,"client_key"?: string | null,"comment_count"?: number,"created_at"?: string,"hidden_at"?: string | null,"hidden_by"?: string | null,"id"?: never,"merged_into_id"?: number | null,"shipped_at"?: string | null,"status"?: Database["public"]['Enums']["idea_status"],"status_changed_at"?: string,"title"?: string,"updated_at"?: string,"vote_count"?: number
                   }
                   Relationships: [
                     {

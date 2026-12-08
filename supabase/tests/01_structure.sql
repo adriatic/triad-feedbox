@@ -60,8 +60,9 @@ select results_eq(
        ('authenticated', 'changelog_entries', 'UPDATE', 'released_on,title'),
        ('authenticated', 'changelog_items', 'INSERT', 'entry_id,idea_id,note,position'),
        ('authenticated', 'changelog_items', 'UPDATE', 'note,position'),
-       ('authenticated', 'comments', 'INSERT', 'body,idea_id'),
-       ('authenticated', 'ideas', 'INSERT', 'board_id,body,title'),
+       -- client_key on comments and ideas: task OSF4c (an idea or a comment posted twice is stored once).
+       ('authenticated', 'comments', 'INSERT', 'body,client_key,idea_id'),
+       ('authenticated', 'ideas', 'INSERT', 'board_id,body,client_key,title'),
        -- client_key: task OSF3 (a message sent twice is stored once).
        ('authenticated', 'messages', 'INSERT', 'board_id,body,client_key'),
        ('authenticated', 'profiles', 'UPDATE', 'display_name'),

@@ -176,15 +176,16 @@ For each file below, in this order:
 Choose a project name for this project, for example `myfeedbox-prod` (2 to 40 lowercase letters, digits and dashes, not `local`).
 
 1. [`supabase/setup/project-marker.sql`](supabase/setup/project-marker.sql) (the project name), then [`project-marker-check.sql`](supabase/setup/project-marker-check.sql) with the same value: `PASS`.
-2. The five migrations in [`supabase/migrations/`](supabase/migrations/), oldest first, each file whole and unchanged, each in its own new query:
+2. The six migrations in [`supabase/migrations/`](supabase/migrations/), oldest first, each file whole and unchanged, each in its own new query:
    - `20261113000000_feedbox_v1.sql`
    - `20261118000000_board_owner_ids.sql`
    - `20261118120000_merge_undo.sql`
    - `20261119120000_messages.sql`
    - `20261206130000_message_key.sql`
+   - `20261208120000_post_key.sql`
 
    Each must run without an error.
-3. [`supabase/setup/board.sql`](supabase/setup/board.sql) (the project name, slug, name, tagline, intro), then [`board-check.sql`](supabase/setup/board-check.sql) with the same values: `PASS`. This check also confirms that all five migrations are applied unchanged.
+3. [`supabase/setup/board.sql`](supabase/setup/board.sql) (the project name, slug, name, tagline, intro), then [`board-check.sql`](supabase/setup/board-check.sql) with the same values: `PASS`. This check also confirms that all six migrations are applied unchanged.
 
 ### B4. Vercel
 

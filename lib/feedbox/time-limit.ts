@@ -17,3 +17,14 @@ export function withTimeLimit<T>(answer: Promise<T>, ms: number = ANSWER_TIME_LI
   });
   return Promise.race([answer.then((value): Timed<T> => ({ kind: "answer", value })), late]).finally(() => clearTimeout(timer));
 }
+
+/**
+ * What the idea and comment forms say when a post has no answer within the
+ * time limit, or its request failed (task OSF4c), in the contact form's words
+ * (MESSAGE_WORDS.notSent). The text stays in the box, and the button can be
+ * pressed again: the form's key makes a retry of a stored post harmless.
+ */
+export const POST_NOT_SENT = {
+  idea: "Your idea has not been posted yet. Check the connection and try again; your text is kept.",
+  comment: "Your comment has not been posted yet. Check the connection and try again; your text is kept.",
+} as const;
