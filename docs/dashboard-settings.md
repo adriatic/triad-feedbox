@@ -13,7 +13,7 @@ Settings, Environment Variables. Each is type **Config** (not secret: the two `N
 | `NEXT_PUBLIC_SUPABASE_URL` | feedbox-preview's Project URL | feedbox-prod's Project URL | Supabase dashboard, the project, Connect (or Project Settings, Data API): `https://<project ID>.supabase.co` | Nik, added 2026-11-15 6:39 PM |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | feedbox-preview's publishable key | feedbox-prod's publishable key | Supabase dashboard, the project, Project Settings, API Keys: the key starting `sb_publishable_` (never a secret key) | Nik, added 2026-11-15 6:39 PM |
 | `FEEDBOX_BOARD_SLUG` | `lumen` | `feedbox` | The board's slug: `lumen` from `supabase/seed.sql`, `feedbox` from `supabase/history/nik/production/board-feedbox.sql` | Nik, added 2026-11-15 6:39 PM |
-| `NEXT_PUBLIC_SITE_URL` | not set (a Preview links back to its own address) | `https://triad-feedbox-delta.vercel.app` (**to change in OSF6c** to `https://feedbox.pactresearch.net`) | The Production address; it must match feedbox-prod's Site URL and Redirect URLs | Nik, 2026-11-15/16 |
+| `NEXT_PUBLIC_SITE_URL` | not set (a Preview links back to its own address) | `https://feedbox.pactresearch.net` (until OSF6c: `https://triad-feedbox-delta.vercel.app`). The value is built into the server code, so a change applies only after a new Production build (task OSF6d, steps 1 and 2c) | The Production address; it must match feedbox-prod's Site URL and Redirect URLs | Nik, set in task OSF6c (note with screenshot, 2026-12-07 5:49 PM) |
 
 - **A changed setting reaches a deployment only when it is built again.** `NEXT_PUBLIC_` values are copied into the code at build time. After adding or changing a setting, push a new commit to the branch (Vercel builds a new Preview), or in Vercel open Deployments, the deployment's ⋯ menu, **Redeploy**.
 - All settings are read through `lib/supabase/env.ts` (`NEXT_PUBLIC_SITE_URL` through `lib/supabase/site.ts`, where it is optional). A missing one fails with `Missing environment variable <NAME>. ...`, never with Supabase's "URL and Key are required"; `lib/supabase/env.test.ts` keeps this in `unit`.
@@ -33,7 +33,7 @@ Settings, Environment Variables. Each is type **Config** (not secret: the two `N
 | The status "Preview visitor check" | posted by `preview-visitor.yml` on the head commit of each pull request from this repository, once Vercel marks its Preview ready (task P1c); **not** a required check of the ruleset on `main` (CLAUDE.md, "The ruleset on `main`") | task P1a; started on each pull request since task P1c |
 
 ### Namecheap (DNS for `pactresearch.net`, PremiumDNS)
-Only the Feedbox record is recorded here. The domain's other records (the apex and `www`, `pact-web`, and Resend's DKIM, SPF and MX) belong to other sites and to email sending, and are not changed by Feedbox tasks.
+Only the Feedbox record is recorded here. The domain's other records (the apex and `www`, `pact-web`, and Resend's DKIM, SPF and MX) belong to other sites and to email sending, and are not changed by Feedbox tasks. Namecheap only saves a new row after the green check mark on the row, and then Save All Changes.
 
 | Record | Value | Checked |
 |---|---|---|
@@ -58,8 +58,8 @@ The template files are the source; `tests/email-templates.test.ts` checks them a
 #### URL Configuration (Authentication, URL Configuration)
 | Setting | feedbox-preview | feedbox-prod | Checked |
 |---|---|---|---|
-| Site URL | `http://localhost:3000` | `https://triad-feedbox-delta.vercel.app` (**to change in OSF6c** to `https://feedbox.pactresearch.net`) | feedbox-prod: Nik, 2026-11-16 4:58 PM. feedbox-preview: Nik, 2026-11-16 5:31 PM |
-| Redirect URLs | exactly two: `http://localhost:3000/**` and `https://triad-feedbox-*-nikolaj-ivancics-projects.vercel.app/**` (no leftover team-slug entry) | exactly one: `https://triad-feedbox-delta.vercel.app/**` (**to change in OSF6c**: `https://feedbox.pactresearch.net/**` is added, the old one kept) | feedbox-prod: Nik, 2026-11-16 4:58 PM. feedbox-preview: Nik, 2026-11-16 5:31 PM |
+| Site URL | `http://localhost:3000` | `https://feedbox.pactresearch.net` | feedbox-prod: Nik, task OSF6c (screenshot 2026-12-07 6:15 PM). feedbox-preview: Nik, 2026-11-16 5:31 PM |
+| Redirect URLs | exactly two: `http://localhost:3000/**` and `https://triad-feedbox-*-nikolaj-ivancics-projects.vercel.app/**` (no leftover team-slug entry) | exactly two: `https://triad-feedbox-delta.vercel.app/**` and `https://feedbox.pactresearch.net/**` | feedbox-prod: Nik, task OSF6c (note with screenshot, 2026-12-07 5:49 PM). feedbox-preview: Nik, 2026-11-16 5:31 PM |
 
 If a Preview address is missing from feedbox-preview's Redirect URLs, Supabase quietly links to the Site URL instead, and the sign-in link breaks.
 
