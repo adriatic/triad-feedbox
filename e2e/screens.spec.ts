@@ -344,6 +344,8 @@ test("the rate limits are explained in words (F1 section 6)", async ({ page, bas
   await page.getByRole("textbox", { name: "Add a comment" }).fill("One comment too many");
   await page.getByRole("button", { name: "Post comment" }).click();
   await expect(page.locator("p.alert")).toHaveText("You are posting quickly. Try again in a few minutes.");
+  // docs/INVARIANTS.md rule 8: the refused comment stays in the box (task OSF4).
+  await expect(page.getByRole("textbox", { name: "Add a comment" })).toHaveValue("One comment too many");
 
   // A hundred votes in the last hour (on the five quick ideas and the author votes): the next is refused.
   const { data: quick } = await admin.from("ideas").select("id").eq("author_id", me).throwOnError();
