@@ -30,12 +30,23 @@ export const PASTED_SQL_DIRS = [
 export const HISTORY_DIR = "supabase/history/nik/";
 
 /**
+ * Nik's scripts written in the history folder itself, after task OSF2 (task OSF4c onwards):
+ * their headers name their own paths.
+ */
+export const HISTORY_OWN_PATH = new Set([
+  "supabase/history/nik/apply/preview-post-key.sql",
+  "supabase/history/nik/apply/prod-post-key.sql",
+  "supabase/history/nik/checks/preview-post-key.sql",
+  "supabase/history/nik/checks/prod-post-key.sql",
+]);
+
+/**
  * The path a file's header names. A file moved unchanged into the history folder keeps the
  * header it had, so its header names the path it was pasted from: supabase/history/nik/apply/x.sql
- * names supabase/apply/x.sql. Every other file names its own path.
+ * names supabase/apply/x.sql. Every other file, and every file in HISTORY_OWN_PATH, names its own path.
  */
 export function headerPath(path: string): string {
-  return path.startsWith(HISTORY_DIR) ? `supabase/${path.slice(HISTORY_DIR.length)}` : path;
+  return path.startsWith(HISTORY_DIR) && !HISTORY_OWN_PATH.has(path) ? `supabase/${path.slice(HISTORY_DIR.length)}` : path;
 }
 /** Single pasted files. */
 export const PASTED_SQL_FILES = ["supabase/seed.sql"];

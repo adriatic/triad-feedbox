@@ -14,7 +14,8 @@
 # then the O2 migration on prod and on preview, then the F6a migration (the
 # merge log and undo_merge) on prod and on preview, then the CT1 migration
 # (messages to the owner) on prod and on preview, then the OSF3 migration (a
-# key per message) on prod and on preview; then, in section S, a new
+# key per message) on prod and on preview, then the OSF4c migration (a key per
+# idea and per comment) on prod and on preview; then, in section S, a new
 # installer's project through the four set-up steps), runs every check where it
 # should PASS and where it should FAIL, and every changing script where it
 # should refuse, and confirms that a refusal changed nothing.
@@ -117,6 +118,8 @@ F6A=20261118120000
 reset_f6a() { reset --version "$F6A" "$@"; }
 # The states before task OSF3 have the Feedbox v1, O2, F6a and CT1 migrations only.
 CT1=20261119120000
+# The states before task OSF4c have the Feedbox v1, O2, F6a, CT1 and OSF3 migrations only.
+OSF3=20261206130000
 # act_as <person handle>: the rest of the query runs as that test person (auth.uid()).
 act_as() {
   printf '%s' "select set_config('request.jwt.claims', json_build_object('sub', (select id from auth.users where email = '$1@feedbox.test'))::text, true);"
@@ -142,6 +145,8 @@ APPLYCT1_PREVIEW=supabase/history/nik/apply/preview-messages.sql
 APPLYCT1_PROD=supabase/history/nik/apply/prod-messages.sql
 APPLYK_PREVIEW=supabase/history/nik/apply/preview-message-key.sql
 APPLYK_PROD=supabase/history/nik/apply/prod-message-key.sql
+APPLYP_PREVIEW=supabase/history/nik/apply/preview-post-key.sql
+APPLYP_PROD=supabase/history/nik/apply/prod-post-key.sql
 
 echo "== A. Local database with the Lumen seed (marker: local), Feedbox v1 migration only"
 reset_v1
@@ -347,6 +352,30 @@ expect_check prod-message-key PASS
 echo "   After OSF3 the older prod check no longer matches (the fingerprint now includes the message key):"
 expect_check prod-messages FAIL
 
+echo "== G5. feedbox-prod: the OSF4c migration (an idea or a comment posted twice is stored once)"
+expect_check prod-post-key FAIL
+expect_refusal "OSF4c preview script in prod" "$(cat $APPLYP_PREVIEW)" "only for feedbox-preview"
+expect_refusal "OSF4c prod script, migration changed" "grant insert on public.ideas to anon; $(cat $APPLYP_PROD)" "does not match the reviewed Feedbox v1, O2, F6a, CT1 and OSF3 migrations"
+expect_refusal "OSF4c prod script, no marker" "drop table triad.project; $(cat $APPLYP_PROD)" "no project marker"
+expect_refusal "OSF4c prod script pasted twice" "$(twice $APPLYP_PROD)" "pasted twice into one query. Nothing was changed: the whole query is undone"
+expect_check prod-message-key PASS
+expect_success "OSF4c prod script" "$(cat $APPLYP_PROD)"
+expect_check prod-post-key PASS
+expect_check preview-post-key FAIL
+expect_check prod-post-key FAIL "update triad.project set name = 'feedbox-preview'"
+expect_check prod-post-key FAIL "drop index public.ideas_author_client_key_idx"
+expect_check prod-post-key FAIL "drop index public.comments_author_client_key_idx"
+expect_check prod-post-key FAIL "revoke insert (client_key) on public.ideas from authenticated"
+expect_check prod-post-key FAIL "revoke insert (client_key) on public.comments from authenticated"
+expect_check prod-post-key FAIL "grant insert (author_id) on public.comments to authenticated"
+expect_check prod-post-key FAIL "alter policy ideas_insert_own on public.ideas with check (true)"
+expect_check prod-post-key FAIL "alter table public.comments disable trigger comments_rate_limit"
+expect_check prod-post-key FAIL "grant insert on public.ideas to anon"
+expect_refusal "OSF4c prod script again" "$(cat $APPLYP_PROD)" "already exists"
+expect_check prod-post-key PASS
+echo "   After OSF4c the older prod check no longer matches (the fingerprint now includes the post keys):"
+expect_check prod-message-key FAIL
+
 echo "== H. feedbox-preview (Lumen) before and after the O2 migration"
 reset_v1
 sql "update triad.project set name = 'feedbox-preview'" >/dev/null
@@ -533,6 +562,35 @@ if [[ "$N2_LEFT" == "0" ]]; then ok "the person's message, with its key, is gone
 expect_check preview-message-key PASS
 echo "   After OSF3 the older preview check no longer matches (the fingerprint now includes the message key):"
 expect_check preview-messages FAIL
+
+echo "== N3. feedbox-preview: the OSF4c migration (an idea or a comment posted twice is stored once)"
+expect_check preview-post-key FAIL
+expect_refusal "OSF4c prod script in preview" "$(cat $APPLYP_PROD)" "only for feedbox-prod"
+expect_refusal "OSF4c preview script pasted twice" "$(twice $APPLYP_PREVIEW)" "pasted twice into one query. Nothing was changed: the whole query is undone"
+expect_success "OSF4c preview script" "$(cat $APPLYP_PREVIEW)"
+expect_check preview-post-key PASS
+expect_check prod-post-key FAIL
+expect_refusal "OSF4c preview script again" "$(cat $APPLYP_PREVIEW)" "already exists"
+echo "   The keys work on the pasted migration: the same key twice from one person is one idea, and one comment."
+expect_success "a member signs in and sets a name (test person)" "$(person n3-member); update public.profiles set display_name = 'Ola P.' where id = (select id from auth.users where email = 'n3-member@feedbox.test')"
+expect_success "the member posts an idea with a key" "$(act_as n3-member) set local role authenticated; insert into public.ideas (board_id, title, client_key) select id, 'N3 posted twice', '7c9e6679-7425-40de-944b-e07fc1f90ae7' from public.boards where slug = 'lumen'"
+expect_refusal "the same idea key again from the same member" "$(act_as n3-member) set local role authenticated; insert into public.ideas (board_id, title, client_key) select id, 'N3 posted twice', '7c9e6679-7425-40de-944b-e07fc1f90ae7' from public.boards where slug = 'lumen'" "ideas_author_client_key_idx"
+expect_success "the member comments with a key" "$(act_as n3-member) set local role authenticated; insert into public.comments (idea_id, body, client_key) select id, 'N3 commented twice', '7c9e6679-7425-40de-944b-e07fc1f90ae7' from public.ideas where title = 'N3 posted twice'"
+expect_refusal "the same comment key again from the same member" "$(act_as n3-member) set local role authenticated; insert into public.comments (idea_id, body, client_key) select id, 'N3 commented twice', '7c9e6679-7425-40de-944b-e07fc1f90ae7' from public.ideas where title = 'N3 posted twice'" "comments_author_client_key_idx"
+N3_COUNT=$(sql "select (select count(*) from public.ideas where title = 'N3 posted twice') || '/' || (select count(*) from public.comments where body = 'N3 commented twice')")
+if [[ "$N3_COUNT" == "1/1" ]]; then ok "the idea and the comment are each stored once"; else bad "ideas/comments stored: $N3_COUNT (expected 1/1)"; fi
+echo "   Removing a person still works after OSF4c (the template accepts the new fingerprint):"
+N3=$(sql "select id from auth.users where email = 'n3-member@feedbox.test'")
+copy_for "$REMOVE" feedbox-preview "$N3" "$COPIES/remove-n3.sql"
+copy_for supabase/history/nik/checks/person-removal.sql feedbox-preview "$N3" "$REMOVAL_CHECK"
+expect_check "$REMOVAL_CHECK" FAIL
+expect_success "removal copy after OSF4c" "$(cat $COPIES/remove-n3.sql)"
+expect_check "$REMOVAL_CHECK" PASS
+N3_LEFT=$(sql "select (select count(*) from public.ideas where title = 'N3 posted twice') + (select count(*) from public.comments where body = 'N3 commented twice')")
+if [[ "$N3_LEFT" == "0" ]]; then ok "the person's idea and comment, with their keys, are gone"; else bad "rows left: $N3_LEFT (expected 0)"; fi
+expect_check preview-post-key PASS
+echo "   After OSF4c the older preview check no longer matches (the fingerprint now includes the post keys):"
+expect_check preview-message-key FAIL
 rm -rf "$COPIES"
 
 echo "== M. The local database as supabase db reset builds it up to the F6a migration (feedbox-preview before task CT1)"
@@ -550,13 +608,22 @@ expect_check preview-messages PASS
 expect_check preview-message-key-before PASS
 expect_refusal "CT1 preview script on the local database up to CT1" "$(cat $APPLYCT1_PREVIEW)" "already exists"
 
-echo "== M3. The local database as supabase db reset builds it (all five migrations)"
-reset
+echo "== M3. The local database as supabase db reset builds it up to the OSF3 migration (feedbox-preview before task OSF4c)"
+reset --version "$OSF3"
 sql "update triad.project set name = 'feedbox-preview'" >/dev/null
 echo "   The migration files give the same database as the pasted scripts:"
 expect_check preview-message-key PASS
 expect_check preview-message-key-before FAIL
-expect_refusal "OSF3 preview script on the full local database" "$(cat $APPLYK_PREVIEW)" "already exists"
+expect_check preview-post-key FAIL
+expect_refusal "OSF3 preview script on the local database up to OSF3" "$(cat $APPLYK_PREVIEW)" "already exists"
+
+echo "== M4. The local database as supabase db reset builds it (all six migrations)"
+reset
+sql "update triad.project set name = 'feedbox-preview'" >/dev/null
+echo "   The migration files give the same database as the pasted scripts:"
+expect_check preview-post-key PASS
+expect_check preview-message-key FAIL
+expect_refusal "OSF4c preview script on the full local database" "$(cat $APPLYP_PREVIEW)" "already exists"
 
 echo "== S. A new installer's project (task OSF2): the general set-up scripts in supabase/setup"
 # A fresh project after step 2: every migration applied, no marker, no board, nobody signed in.

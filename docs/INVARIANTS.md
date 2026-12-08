@@ -86,29 +86,33 @@ Once an idea is listed in a changelog entry, its status stays Shipped. To move i
 
 ## 8. A person's text is kept when it was not sent
 
-When Feedbox cannot confirm a message was sent, the text stays in the box and **Send** can be pressed again. That covers a message with no answer within 10 seconds, and one refused. A refused idea or comment also stays in its box.
+When Feedbox cannot confirm that a message, an idea or a comment was sent, the text stays in its box and the button can be pressed again, with words that say so. That covers:
+- no answer within 10 seconds;
+- a broken connection;
+- a refusal.
 
 - **Kept by:**
-  - [`app/contact/ContactForm.tsx`](../app/contact/ContactForm.tsx), with the 10-second limit of [`lib/feedbox/time-limit.ts`](../lib/feedbox/time-limit.ts);
-  - [`app/ideas/[id]/CommentForm.tsx`, line 25](../app/ideas/%5Bid%5D/CommentForm.tsx#L25);
-  - [`app/ideas/new/PostIdeaForm.tsx`, line 99](../app/ideas/new/PostIdeaForm.tsx#L99).
+  - [`app/contact/ContactForm.tsx`](../app/contact/ContactForm.tsx), [`app/ideas/new/PostIdeaForm.tsx`](../app/ideas/new/PostIdeaForm.tsx) and [`app/ideas/[id]/CommentForm.tsx`](../app/ideas/%5Bid%5D/CommentForm.tsx), with the 10-second limit of [`lib/feedbox/time-limit.ts`](../lib/feedbox/time-limit.ts);
+  - [`components/useAnswerTimeLimit.ts`](../components/useAnswerTimeLimit.ts) (the idea and comment forms' limit, since task OSF4c);
+  - each idea and comment form catches a failed request and keeps the text, instead of showing an error page (task OSF4c).
 - **Tests:** e2e:
   - [`messages.spec.ts`](../e2e/messages.spec.ts#L128) (a late answer: the text is kept); [line 81](../e2e/messages.spec.ts#L81) (a refused message is kept);
   - [`members-live.spec.ts`](../e2e/members-live.spec.ts#L597) ("lost messages");
-  - [`screens.spec.ts`](../e2e/screens.spec.ts#L320) (a refused idea, and a refused comment; the comment check was added in task OSF4).
+  - [`posts.spec.ts`](../e2e/posts.spec.ts#L52) (an idea: a late answer, line 52; a broken connection, [line 83](../e2e/posts.spec.ts#L83)) and the same for a comment ([line 108](../e2e/posts.spec.ts#L108), [line 147](../e2e/posts.spec.ts#L147)), added in task OSF4c;
+  - [`screens.spec.ts`](../e2e/screens.spec.ts#L320) (a refused idea, and a refused comment).
 
-## 9. A message sent twice is stored once
+## 9. A message, an idea or a comment sent twice is stored once
 
-If **Send** is pressed again for the same text, the message is stored once. That happens when the first answer was late, or in a second click. A changed text is a new message.
+If the button is pressed again for the same text, the message, idea or comment is stored once. That happens when the first answer was late, when the connection broke after the post arrived, or with a second click. A changed text is a new post; so is the next comment after one is posted, even with the same words.
 
 - **Kept by:**
-  - the form's key per text ([`app/contact/ContactForm.tsx`, line 57](../app/contact/ContactForm.tsx#L57));
-  - the unique index on (sender, key) ([message-key migration, lines 32-36](../supabase/migrations/20261206130000_message_key.sql#L32-L36));
-  - `sendMessage`, which reports the duplicate as sent ([`lib/messages/data.ts`, lines 41-42 and 70](../lib/messages/data.ts#L41-L70)).
+  - the form's key per text: [`app/contact/ContactForm.tsx`, line 57](../app/contact/ContactForm.tsx#L57), and `keyFor` in [`components/useAnswerTimeLimit.ts`](../components/useAnswerTimeLimit.ts) for the idea and comment forms;
+  - a unique index on (author, key) for each table: [message-key migration, lines 32-36](../supabase/migrations/20261206130000_message_key.sql#L32-L36) and [post-key migration](../supabase/migrations/20261208120000_post_key.sql) (ideas and comments, task OSF4c);
+  - `sendMessage` ([`lib/messages/data.ts`, lines 41-42 and 70](../lib/messages/data.ts#L41-L70)), and `insertIdea` and `insertComment` ([`lib/supabase/post-key.ts`](../lib/supabase/post-key.ts)). Each reports a duplicate as sent; a duplicate idea goes to the stored idea's page.
 - **Tests:**
-  - db: [`14_message_key.sql`](../supabase/tests/14_message_key.sql);
-  - unit: [`lib/messages/data.test.ts`](../lib/messages/data.test.ts#L34);
-  - e2e: [`messages.spec.ts`](../e2e/messages.spec.ts#L128) ("a Send whose answer is late, then Send again: the message is stored once").
+  - db: [`14_message_key.sql`](../supabase/tests/14_message_key.sql); [`16_post_key.sql`](../supabase/tests/16_post_key.sql) (ideas and comments; no second vote for a refused idea);
+  - unit: [`lib/messages/data.test.ts`](../lib/messages/data.test.ts#L34); [`tests/post-actions.test.ts`](../tests/post-actions.test.ts) (`postIdea` and `addComment` treat a duplicate as posted);
+  - e2e: [`messages.spec.ts`](../e2e/messages.spec.ts#L128) ("a Send whose answer is late, then Send again: the message is stored once"); [`posts.spec.ts`](../e2e/posts.spec.ts) (an idea and a comment, each stored once after a late answer or a broken connection and a second press).
 
 ## 10. An idea's vote count is always its number of votes (proposed)
 

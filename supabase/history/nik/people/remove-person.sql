@@ -28,7 +28,7 @@
 -- * It refuses, and changes nothing, unless: the block "request" names
 --   feedbox-preview or feedbox-prod and the project marker says the same; the
 --   database is the Feedbox v1, O2, F6a and CT1 migrations, unchanged (with or
---   without the OSF3 migration); the person
+--   without the OSF3 migration, and after OSF3 with or without OSF4c); the person
 --   exists; the person owns no board (an owner is removed as an owner first,
 --   with its own reviewed script); and no other idea has been merged into one
 --   of their ideas. If the script was pasted twice into one query, the second
@@ -60,7 +60,7 @@ begin
     raise exception 'Refused: this project is marked %. This script is only for %. Check the project name at the top of the page. Nothing was changed.', coalesce(v_project, '(no name)'), v_for;
   end if;
 
-  -- 3. Refuse unless the reviewed migrations (Feedbox v1, O2, F6a and CT1, with or without OSF3) are present unchanged.
+  -- 3. Refuse unless the reviewed migrations (Feedbox v1, O2, F6a and CT1, with or without OSF3, and with OSF3 with or without OSF4c) are present unchanged.
   if to_regclass('public.boards') is null or to_regclass('public.board_owners') is null then
     raise exception 'Refused: the Feedbox migration is not applied in this project (no table public.boards or public.board_owners). Nothing was changed.';
   end if;
@@ -150,9 +150,9 @@ mig_all as (
 -- shared:fingerprint:end
   fp as (select a.md5 from mig_all a)
   select fp.md5 into v_md5 from fp;
-  -- Task OSF3: before its migration (CT1, f48a2386…) or after it (a01d78c2…).
-  if v_md5 is distinct from 'f48a2386ba60d5b8353cc684891bdc25' and v_md5 is distinct from 'a01d78c29d5444433731cd96ae51e616' then
-    raise exception 'Refused: the database does not match the reviewed Feedbox v1, O2, F6a and CT1 migrations, with or without OSF3 (fingerprint %, expected f48a2386ba60d5b8353cc684891bdc25 or a01d78c29d5444433731cd96ae51e616). Nothing was changed.', v_md5;
+  -- Task OSF3: before its migration (CT1, f48a2386…) or after it (a01d78c2…); task OSF4c: after it too (37daea37…).
+  if v_md5 is distinct from 'f48a2386ba60d5b8353cc684891bdc25' and v_md5 is distinct from 'a01d78c29d5444433731cd96ae51e616' and v_md5 is distinct from '37daea372fd006a449cce6ce0507263d' then
+    raise exception 'Refused: the database does not match the reviewed Feedbox v1, O2, F6a and CT1 migrations, with or without OSF3 and OSF4c (fingerprint %, expected f48a2386ba60d5b8353cc684891bdc25, a01d78c29d5444433731cd96ae51e616 or 37daea372fd006a449cce6ce0507263d). Nothing was changed.', v_md5;
   end if;
 
   -- 4. The person must exist (a double paste ends here: the first copy removed them).

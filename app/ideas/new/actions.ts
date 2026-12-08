@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { refusalMessage, validateBody, validateTitle } from "@/lib/feedbox";
 import { getBoard, getSimilarIdeas, getViewer, type SimilarIdea } from "@/lib/supabase/data";
+import { insertIdea, postKey } from "@/lib/supabase/post-key";
 import { createClient } from "@/lib/supabase/server";
 
 export type PostIdeaState = { status: "idle" } | { status: "error"; message: string; title: string; body: string };
@@ -11,6 +12,8 @@ export type PostIdeaState = { status: "idle" } | { status: "error"; message: str
  * the core library and again by the database. Posting also casts the author's
  * vote (a database trigger). The rate limit (5 ideas an hour) is a database
  * trigger; its refusal is shown in words (F1 section 6).
+ * Task OSF4c: the form's key for this text, so that a retry is stored once;
+ * a retry of an idea that is already stored goes to that idea's page.
  */
 export async function postIdea(_prev: PostIdeaState, form: FormData): Promise<PostIdeaState> {
   const rawTitle = String(form.get("title") ?? "");
@@ -26,13 +29,14 @@ export async function postIdea(_prev: PostIdeaState, form: FormData): Promise<Po
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return back("Your session has ended. Sign in again to post.");
-  const { data, error } = await supabase
-    .from("ideas")
-    .insert({ board_id: board.id, title: title.value, body: body.value })
-    .select("id")
-    .single();
-  if (error) return back(refusalMessage(error, "Posting your idea"));
-  redirect(`/ideas/${data.id}`);
+  const posted = await insertIdea(
+    supabase,
+    auth.user.id,
+    { board_id: board.id, title: title.value, body: body.value },
+    postKey(form.get("client_key")),
+  );
+  if (!posted.ok) return back(refusalMessage(posted.error, "Posting your idea"));
+  redirect(posted.id === null ? "/" : `/ideas/${posted.id}`);
 }
 
 export type SimilarState = { ok: true; query: string; ideas: SimilarIdea[] } | { ok: false; query: string; message: string };

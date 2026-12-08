@@ -1,4 +1,4 @@
--- supabase/setup/remove-person.sql | 194 lines | last line: -- end of remove-person.sql
+-- supabase/setup/remove-person.sql | 196 lines | last line: -- end of remove-person.sql
 -- =============================================================================
 -- Removes ONE person and everything they wrote, on their request (task OSF2b;
 -- README, "Privacy"). CHANGES the database. Run in the SQL Editor of the
@@ -160,8 +160,10 @@ mig_all as (
 -- shared:fingerprint:end
   fp as (select a.md5 from mig_all a)
   select fp.md5 into v_md5 from fp;
-  if v_md5 is distinct from 'a01d78c29d5444433731cd96ae51e616' then
-    raise exception 'Refused: the database does not match the Feedbox migrations in supabase/migrations, all applied and unchanged (fingerprint %, expected a01d78c29d5444433731cd96ae51e616). Is a migration missing? Nothing was changed.', v_md5;
+  -- Task OSF4c: every migration (37daea37…), or every migration before OSF4c (a01d78c2…), so that an
+  -- installation that has not applied the OSF4c migration yet can still remove a person.
+  if v_md5 is distinct from '37daea372fd006a449cce6ce0507263d' and v_md5 is distinct from 'a01d78c29d5444433731cd96ae51e616' then
+    raise exception 'Refused: the database does not match the Feedbox migrations in supabase/migrations, all applied and unchanged, with or without the newest (OSF4c) (fingerprint %, expected 37daea372fd006a449cce6ce0507263d or a01d78c29d5444433731cd96ae51e616). Is a migration missing? Nothing was changed.', v_md5;
   end if;
 
   -- 4. The person must exist. A second copy in the same query finds the mark the first one left.

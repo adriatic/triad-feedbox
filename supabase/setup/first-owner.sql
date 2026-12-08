@@ -149,8 +149,8 @@ mig_all as (
 -- shared:fingerprint:end
   fp as (select a.md5 from mig_all a)
   select fp.md5 into v_md5 from fp;
-  if v_md5 is distinct from 'a01d78c29d5444433731cd96ae51e616' then
-    raise exception 'Refused: the database does not match the Feedbox migrations in supabase/migrations, all applied and unchanged (fingerprint %, expected a01d78c29d5444433731cd96ae51e616). Is a migration missing? Nothing was changed.', v_md5;
+  if v_md5 is distinct from '37daea372fd006a449cce6ce0507263d' then
+    raise exception 'Refused: the database does not match the Feedbox migrations in supabase/migrations, all applied and unchanged (fingerprint %, expected 37daea372fd006a449cce6ce0507263d). Is a migration missing? Nothing was changed.', v_md5;
   end if;
 
   -- 4. The board.

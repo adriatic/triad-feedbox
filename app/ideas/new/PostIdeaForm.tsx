@@ -1,15 +1,18 @@
 "use client";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 import {
   formatNumber,
   isSearchable,
   LIMITS,
+  POST_NOT_SENT,
   searchText,
   SIMILAR_DEBOUNCE_MS,
   similarHeading,
 } from "@/lib/feedbox";
 import { StatusChip } from "@/components/StatusChip";
+import { keyFor, useAnswerTimeLimit } from "@/components/useAnswerTimeLimit";
 import { useVote } from "@/components/useVote";
 import type { SimilarIdea as Similar } from "@/lib/supabase/data";
 import { findSimilar, postIdea, type PostIdeaState } from "./actions";
@@ -21,9 +24,18 @@ import { findSimilar, postIdea, type PostIdeaState } from "./actions";
  * its own Vote button, so voting for an existing idea is one click.
  * Task F5b: the list is asked through a server action, and Return in Title
  * moves to Details instead of posting, so the similar ideas are seen first.
+ *
+ * Task OSF4c, as the contact form: a post with no answer within the time
+ * limit (about 10 s), or whose request failed (a broken connection), says so
+ * in words, keeps the text and makes Post idea usable again. Each post
+ * carries a key made when the button is pressed, the same for every retry of
+ * the same title and details, so the database stores the idea once.
  */
 export function PostIdeaForm() {
-  const [state, action, pending] = useActionState<PostIdeaState, FormData>(postIdea, { status: "idle" });
+  const [state, action, pending] = useActionState<PostIdeaState, FormData>(postOrKeep, { status: "idle" });
+  const { late, started } = useAnswerTimeLimit(pending);
+  const keyField = useRef<HTMLInputElement>(null);
+  const sentWith = useRef<{ text: string; key: string } | null>(null);
   const [title, setTitle] = useState(state.status === "error" ? state.title : "");
   const [similar, setSimilar] = useState<Similar[]>([]);
   const [searchedFor, setSearchedFor] = useState("");
@@ -61,7 +73,16 @@ export function PostIdeaForm() {
   const shown = isSearchable(title) ? similar : [];
   return (
     <div className="post-layout">
-      <form action={action} className="card post-form">
+      <form
+        action={action}
+        onSubmit={() => {
+          sentWith.current = keyFor(sentWith.current, `${title}\n${details.current?.value ?? ""}`);
+          if (keyField.current) keyField.current.value = sentWith.current.key;
+          started();
+        }}
+        className="card post-form"
+      >
+        <input ref={keyField} type="hidden" name="client_key" defaultValue="" />
         <div className="field">
           <label htmlFor="idea-title">Title</label>
           <input
@@ -99,13 +120,19 @@ export function PostIdeaForm() {
             defaultValue={state.status === "error" ? state.body : ""}
           />
         </div>
-        {state.status === "error" && (
+        {late ? (
           <p className="alert" role="alert">
-            {state.message}
+            {POST_NOT_SENT.idea}
           </p>
+        ) : (
+          state.status === "error" && (
+            <p className="alert" role="alert">
+              {state.message}
+            </p>
+          )
         )}
         <div className="form-actions">
-          <button type="submit" className="btn btn-primary" disabled={pending}>
+          <button type="submit" className="btn btn-primary" disabled={pending && !late}>
             Post idea
           </button>
           <Link href="/" className="cancel-link">
@@ -163,4 +190,14 @@ function SimilarIdea({ idea }: { idea: Similar }) {
       </button>
     </li>
   );
+}
+
+/** postIdea, with a failed request (for example a broken connection) caught, so the text stays in the form (task OSF4c). */
+async function postOrKeep(prev: PostIdeaState, form: FormData): Promise<PostIdeaState> {
+  try {
+    return await postIdea(prev, form);
+  } catch (e) {
+    unstable_rethrow(e);
+    return { status: "error", message: POST_NOT_SENT.idea, title: String(form.get("title") ?? ""), body: String(form.get("body") ?? "") };
+  }
 }

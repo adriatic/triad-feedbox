@@ -1,4 +1,4 @@
--- supabase/setup/remove-person-check.sql | 214 lines | last line: -- end of remove-person-check.sql
+-- supabase/setup/remove-person-check.sql | 216 lines | last line: -- end of remove-person-check.sql
 -- =============================================================================
 -- READ-ONLY check (task OSF2b). Changes nothing: one SELECT.
 -- When: before supabase/setup/remove-person.sql, to see what it will remove
@@ -167,10 +167,12 @@ checks (n, check_name, ok, detail) as (
               else format('this project is marked %s, not %s.', (select name from project), v.project) end
   from vals v
   union all
-  select 2, 'migrations', a.md5 = 'a01d78c29d5444433731cd96ae51e616',
-         case when a.md5 = 'a01d78c29d5444433731cd96ae51e616'
-              then 'every Feedbox migration is applied, unchanged (fingerprint a01d78c29d5444433731cd96ae51e616).'
-              else format('the database does not match the Feedbox migrations in supabase/migrations, all applied and unchanged (fingerprint %s, expected a01d78c29d5444433731cd96ae51e616).', a.md5) end
+  select 2, 'migrations', a.md5 in ('37daea372fd006a449cce6ce0507263d', 'a01d78c29d5444433731cd96ae51e616'),
+         case when a.md5 = '37daea372fd006a449cce6ce0507263d'
+              then 'every Feedbox migration is applied, unchanged (fingerprint 37daea372fd006a449cce6ce0507263d).'
+              when a.md5 = 'a01d78c29d5444433731cd96ae51e616'
+              then 'every Feedbox migration up to OSF3 is applied, unchanged, without the newest (OSF4c) (fingerprint a01d78c29d5444433731cd96ae51e616).'
+              else format('the database does not match the Feedbox migrations in supabase/migrations, all applied and unchanged, with or without the newest (OSF4c) (fingerprint %s, expected 37daea372fd006a449cce6ce0507263d or a01d78c29d5444433731cd96ae51e616).', a.md5) end
   from mig_all a
   union all
   select 3, 'person removed', coalesce((select users = 0 from person), false),

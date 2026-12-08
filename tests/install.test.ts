@@ -14,7 +14,7 @@ const settings = readFileSync(join(root, ".env.example"), "utf8")
 describe("INSTALL.md", () => {
   it("has the set-up scripts, migrations and settings to name", () => {
     expect(setupFiles.length).toBe(8);
-    expect(migrations.length).toBe(5);
+    expect(migrations.length).toBe(6);
     expect(settings).toEqual([
       "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "FEEDBOX_BOARD_SLUG", "NEXT_PUBLIC_SITE_URL",
     ]);
