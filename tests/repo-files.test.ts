@@ -1,6 +1,7 @@
 // The usual repository files of an open-source project (task OSF7): they exist,
 // the README points to them, the version is 1.0.0, and they hold nothing personal.
 import { readFileSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -42,5 +43,30 @@ describe("the repository files", () => {
 
   it.each(files)("%s holds nothing personal or deployment-specific", (f) => {
     expect(read(f)).not.toMatch(/feedbox-(preview|prod)|Nikolaj|\bNik\b|congral|pactresearch|triad-feedbox-delta|nikolaj-iva|\/Users\//i);
+  });
+
+  it("docs/USER-GUIDE.md exists, and the README links it (task OSF7b)", () => {
+    expect(existsSync(join(root, "docs/USER-GUIDE.md"))).toBe(true);
+    expect(read("README.md")).toContain("](docs/USER-GUIDE.md)");
+  });
+
+  // Since task OSF6 the Production address is https://feedbox.pactresearch.net. The
+  // earlier vercel.app address still answers, so a line may name it, but only beside
+  // the current one. Not checked: supabase/history/ (kept as it ran) and the tests'
+  // lists of words that must not appear.
+  it("no file outside history describes triad-feedbox-delta.vercel.app as the Production address (task OSF7b)", () => {
+    const tracked = execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8" })
+      .split("\n")
+      .filter((f) => f && !f.startsWith("supabase/history/") && /\.(md|ts|tsx|sql|sh|json|toml|yml|yaml|conf|example)$/.test(f));
+    const stale: string[] = [];
+    for (const f of [...tracked, "docs/USER-GUIDE.md"]) {
+      if (f === "tests/repo-files.test.ts" || !existsSync(join(root, f))) continue;
+      read(f).split("\n").forEach((line, i) => {
+        if (!line.includes("triad-feedbox-delta")) return;
+        if (f.startsWith("tests/") && line.includes("not.toMatch")) return;
+        if (!line.includes("feedbox.pactresearch.net")) stale.push(`${f}:${i + 1}`);
+      });
+    }
+    expect(stale).toEqual([]);
   });
 });
