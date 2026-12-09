@@ -7,6 +7,7 @@ Thank you for helping. Feedbox is small on purpose, and every change keeps it th
 - **On your computer:** [README.md](README.md), "Run it locally", says how to start the app and run lint, typecheck and the unit tests. With Docker running, it also says how to run the end-to-end tests and the tests of the SQL scripts.
 - **The database tests:** `npm run test:db`. **The tests of two people acting at once:** `npm run test:races`. Both run against the local database in Docker only.
 - **Your own installation:** [INSTALL.md](INSTALL.md), step by step.
+- **What a person sees and does on a board:** [docs/USER-GUIDE.md](docs/USER-GUIDE.md). A change to what people see keeps it true.
 
 Every test runs against the local database. None needs a hosted project or a key.
 

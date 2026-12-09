@@ -26,7 +26,7 @@ The first version: a free, open-source feedback and roadmap board for one produc
 - **Contact the owner.** A signed-in person can write to the board's owners (at most 5 messages an hour). Only the owners read the messages, on their own page, and can mark them as read.
 - **Privacy.** No analytics, no tracking and no cookies other than the sign-in session. A script removes a person and what they wrote on request.
 - **Installing.** [INSTALL.md](INSTALL.md) guides an installation on your computer and then on Supabase and Vercel. Each set-up script has a read-only check that says PASS or FAIL in plain words, and refuses to run in the wrong project.
-- **Documentation.** [docs/INVARIANTS.md](docs/INVARIANTS.md) lists what Feedbox always keeps, each rule with its tests; [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes how the parts connect.
+- **Documentation.** [docs/USER-GUIDE.md](docs/USER-GUIDE.md) explains how to use a board, for visitors, members and owners; [docs/INVARIANTS.md](docs/INVARIANTS.md) lists what Feedbox always keeps, each rule with its tests; [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes how the parts connect.
 - **Tests.** Unit, database, end-to-end and concurrency tests, and tests of every set-up script, all run on each pull request.
 
 [1.0.0]: https://github.com/adriatic/triad-feedbox/releases/tag/v1.0.0

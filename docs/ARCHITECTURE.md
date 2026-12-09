@@ -112,10 +112,10 @@ Each hosted project has two parts the app uses: Postgres and Supabase Auth.
 | | Preview | Production |
 |---|---|---|
 | Built from | every pushed branch | `main` |
-| Address | `https://triad-feedbox-git-<branch>-nikolaj-ivancics-projects.vercel.app` | https://triad-feedbox-delta.vercel.app |
+| Address | `https://triad-feedbox-git-<branch>-nikolaj-ivancics-projects.vercel.app` | https://feedbox.pactresearch.net (since task OSF6; the earlier address https://triad-feedbox-delta.vercel.app still answers, as a second Production domain) |
 | Supabase project | `feedbox-preview` | `feedbox-prod` |
 | Board (`FEEDBOX_BOARD_SLUG`) | `lumen` (from `supabase/seed.sql`) | `feedbox` (from `supabase/history/nik/production/board-feedbox.sql`) |
-| `NEXT_PUBLIC_SITE_URL` | not set; the email link returns to the address in use (`lib/supabase/site.ts:9-17`) | `https://triad-feedbox-delta.vercel.app` |
+| `NEXT_PUBLIC_SITE_URL` | not set; the email link returns to the address in use (`lib/supabase/site.ts:9-17`) | `https://feedbox.pactresearch.net` (set in task OSF6c, pull request #27; see [dashboard-settings.md](dashboard-settings.md)) |
 | Who can open it | Vercel sign-in needed (Standard Protection) | public |
 
 Source: docs/dashboard-settings.md, "Vercel". The values themselves live only in Vercel. This table is the author's deployment; another deployment has its own addresses, projects and board (INSTALL.md).
