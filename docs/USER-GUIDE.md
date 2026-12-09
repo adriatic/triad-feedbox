@@ -58,12 +58,12 @@ Your address is never shown on the board. The one exception: when you write to t
 
 1. Click **Sign in** at the top right. You may also land here when you click something that needs it, such as a vote, **Post an idea** or **Sign in to comment**.
 2. Type your **Email address** and click **Send me a link**.
-3. The page says **Check your email**. Open the link **on the same device**. The link works once and expires in 15 minutes.
+3. The page says **Check your email**: Feedbox has sent the link to the address you typed.
 4. Open the email.
    - The very first time, its subject is **Your first Feedbox sign-in link**; after that, **Your Feedbox sign-in link**.
    - On the example board it comes from Feedbox <feedbox@pactresearch.net>; another board may use another sender.
    - If it is not there, look in your junk or spam folder.
-5. Click **Sign in to Feedbox** in the email. A page opens with the button **Finish signing in**.
+5. Click **Sign in to Feedbox** in the email, on the same device where you asked for the link. The page said so: "Open it on this device to finish signing in." The link works once and expires in 15 minutes. A page opens with the button **Finish signing in**.
    - You are not signed in yet. This extra click stops email programs that open links by themselves from using up your link.
 6. Click **Finish signing in**.
 7. **The first time only,** Feedbox asks for your **Name shown with your ideas**:
