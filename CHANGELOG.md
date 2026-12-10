@@ -4,6 +4,12 @@ All notable changes to Feedbox are recorded in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Feedbox follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Editing an idea.** An idea's author can correct its title and details while it is Open; a board's owners can edit any idea, at any time. The same limits apply as when posting (title 4 to 120 characters, details up to 4,000). After an edit, the idea's page shows "Edited" and the date, so the people who voted can see that the text changed. Votes, comments and the idea's stage stay as they are. Comments and changelog entries are not editable. The database keeps these rules (the new function `edit_idea`), not only the app; a new migration adds it.
+
 ## [1.0.0] - 2026-12-08
 
 The first version: a free, open-source feedback and roadmap board for one product.

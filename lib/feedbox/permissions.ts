@@ -46,6 +46,21 @@ export function canVoteOn(viewer: Viewer, idea: Pick<Idea, "hiddenAt" | "mergedI
 }
 
 /** How the header names the signed-in state (design brief: every screen shows it). */
+/**
+ * Who may edit an idea's title and details (task EDIT1, rule (i)): an owner of
+ * the board, any idea at any time; its author only while it is Open, not
+ * merged and not hidden. The database function edit_idea keeps the same rule;
+ * this only decides whether the page offers the Edit button.
+ */
+export function canEditIdea(
+  viewer: Viewer,
+  idea: Pick<Idea, "authorId" | "status" | "mergedIntoId" | "hiddenAt">,
+): boolean {
+  if (viewer.role === "owner") return true;
+  if (viewer.role === "visitor" || viewer.userId === null) return false;
+  return viewer.userId === idea.authorId && idea.status === "open" && idea.mergedIntoId === null && idea.hiddenAt === null;
+}
+
 export function viewerStateLabel(viewer: Viewer, displayName: string | null): string {
   if (viewer.role === "visitor") return "Viewing as visitor";
   if (viewer.role === "owner") return "Signed in as owner";

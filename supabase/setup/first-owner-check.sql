@@ -154,10 +154,10 @@ checks (n, check_name, ok, detail) as (
               else format('this project is marked %s, not %s.', (select name from project), v.project) end
   from vals v
   union all
-  select 2, 'migrations', a.md5 = '37daea372fd006a449cce6ce0507263d',
-         case when a.md5 = '37daea372fd006a449cce6ce0507263d'
-              then 'every Feedbox migration is applied, unchanged (fingerprint 37daea372fd006a449cce6ce0507263d).'
-              else format('the database does not match the Feedbox migrations in supabase/migrations, all applied and unchanged (fingerprint %s, expected 37daea372fd006a449cce6ce0507263d).', a.md5) end
+  select 2, 'migrations', a.md5 = '002f7c06c86e81f1e646401d67a4d054',
+         case when a.md5 = '002f7c06c86e81f1e646401d67a4d054'
+              then 'every Feedbox migration is applied, unchanged (fingerprint 002f7c06c86e81f1e646401d67a4d054).'
+              else format('the database does not match the Feedbox migrations in supabase/migrations, all applied and unchanged (fingerprint %s, expected 002f7c06c86e81f1e646401d67a4d054).', a.md5) end
   from mig_all a
   union all
   select 3, 'board', coalesce(o.boards, 0) = 1,

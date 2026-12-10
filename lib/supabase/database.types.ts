@@ -208,14 +208,14 @@ isOneToOne: false
                   ]
                 },"ideas": {
                   Row: {
-                    "author_id": string,"board_id": string,"body": string,"client_key": string | null,"comment_count": number,"created_at": string,"hidden_at": string | null,"hidden_by": string | null,"id": number,"merged_into_id": number | null,"shipped_at": string | null,"status": Database["public"]['Enums']["idea_status"],"status_changed_at": string,"title": string,"updated_at": string,"vote_count": number
+                    "author_id": string,"board_id": string,"body": string,"client_key": string | null,"comment_count": number,"created_at": string,"edited_at": string | null,"hidden_at": string | null,"hidden_by": string | null,"id": number,"merged_into_id": number | null,"shipped_at": string | null,"status": Database["public"]['Enums']["idea_status"],"status_changed_at": string,"title": string,"updated_at": string,"vote_count": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string,"board_id": string,"body"?: string,"client_key"?: string | null,"comment_count"?: number,"created_at"?: string,"hidden_at"?: string | null,"hidden_by"?: string | null,"id"?: never,"merged_into_id"?: number | null,"shipped_at"?: string | null,"status"?: Database["public"]['Enums']["idea_status"],"status_changed_at"?: string,"title": string,"updated_at"?: string,"vote_count"?: number
+                    "author_id"?: string,"board_id": string,"body"?: string,"client_key"?: string | null,"comment_count"?: number,"created_at"?: string,"edited_at"?: string | null,"hidden_at"?: string | null,"hidden_by"?: string | null,"id"?: never,"merged_into_id"?: number | null,"shipped_at"?: string | null,"status"?: Database["public"]['Enums']["idea_status"],"status_changed_at"?: string,"title": string,"updated_at"?: string,"vote_count"?: number
                   }
                   Update: {
-                    "author_id"?: string,"board_id"?: string,"body"?: string,"client_key"?: string | null,"comment_count"?: number,"created_at"?: string,"hidden_at"?: string | null,"hidden_by"?: string | null,"id"?: never,"merged_into_id"?: number | null,"shipped_at"?: string | null,"status"?: Database["public"]['Enums']["idea_status"],"status_changed_at"?: string,"title"?: string,"updated_at"?: string,"vote_count"?: number
+                    "author_id"?: string,"board_id"?: string,"body"?: string,"client_key"?: string | null,"comment_count"?: number,"created_at"?: string,"edited_at"?: string | null,"hidden_at"?: string | null,"hidden_by"?: string | null,"id"?: never,"merged_into_id"?: number | null,"shipped_at"?: string | null,"status"?: Database["public"]['Enums']["idea_status"],"status_changed_at"?: string,"title"?: string,"updated_at"?: string,"vote_count"?: number
                   }
                   Relationships: [
                     {
@@ -323,6 +323,9 @@ isOneToOne: false
                            },
 "board_owner_ids":
 { Args: { "p_board_id": string }; Returns: string[]
+                           },
+"edit_idea":
+{ Args: { "p_body": string,"p_idea_id": number,"p_title": string }; Returns: string
                            },
 "has_display_name":
 { Args: Record<PropertyKey, never>; Returns: boolean

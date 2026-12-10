@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { boardHref, can, canSeeIdea, canVoteOn, formatComments, formatVotes, mergeTargets, paragraphs } from "@/lib/feedbox";
+import { boardHref, can, canEditIdea, canSeeIdea, canVoteOn, formatComments, formatVotes, mergeTargets, paragraphs } from "@/lib/feedbox";
 import { LocalDate } from "@/components/LocalDate";
 import { StatusChip } from "@/components/StatusChip";
 import { VoteButton } from "@/components/VoteButton";
 import { getBoard, getComments, getDisplayNames, getIdea, getIdeas, getMergeNotes, getMyVotes, getViewer, isInChangelog } from "@/lib/supabase/data";
 import { CommentForm } from "./CommentForm";
+import { EditIdea } from "./EditIdea";
 import { CommentHideButton, OwnerTools, UndoMergeButton } from "./OwnerTools";
 
 // Idea detail (Idea.dc.html): vote, comments (flat, newest last), the comment box,
@@ -52,6 +53,8 @@ export default async function IdeaPage({
   const body = paragraphs(idea.body);
   const shownComments = comments.filter((c) => !c.hidden || isOwner);
   const canComment = can(viewer, "comment") && idea.hiddenAt === null;
+  // Task EDIT1: an owner (next to the Owner tools), or the author while the idea is Open (under the idea).
+  const canEdit = canEditIdea(viewer, idea);
 
   return (
     <main className="page page-narrow-top">
@@ -98,6 +101,12 @@ export default async function IdeaPage({
           </div>
           <p className="idea-byline">
             Posted by {names.get(idea.authorId) ?? "someone"} on <LocalDate value={idea.createdAt} />
+            {idea.editedAt && (
+              <span data-testid="edited-mark">
+                {" "}
+                &middot; Edited <LocalDate value={idea.editedAt} />
+              </span>
+            )}
           </p>
           {body.length > 0 && (
             <div className="idea-body">
@@ -108,6 +117,7 @@ export default async function IdeaPage({
           )}
         </div>
       </article>
+      {canEdit && <EditIdea key={`${idea.title}\n${idea.body}`} ideaId={idea.id} title={idea.title} body={idea.body} />}
       {isOwner && (
         <OwnerTools
           idea={{

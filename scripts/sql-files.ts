@@ -38,6 +38,10 @@ export const HISTORY_OWN_PATH = new Set([
   "supabase/history/nik/apply/prod-post-key.sql",
   "supabase/history/nik/checks/preview-post-key.sql",
   "supabase/history/nik/checks/prod-post-key.sql",
+  "supabase/history/nik/apply/preview-edit-idea.sql",
+  "supabase/history/nik/apply/prod-edit-idea.sql",
+  "supabase/history/nik/checks/preview-edit-idea.sql",
+  "supabase/history/nik/checks/prod-edit-idea.sql",
 ]);
 
 /**

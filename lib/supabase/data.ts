@@ -61,6 +61,7 @@ interface IdeaRow {
   hidden_at: string | null;
   created_at: string;
   shipped_at: string | null;
+  edited_at?: string | null;
 }
 
 const IDEA_COLUMNS =
@@ -80,6 +81,7 @@ function toIdea(r: IdeaRow): Idea {
     hiddenAt: r.hidden_at,
     createdAt: r.created_at,
     shippedAt: r.shipped_at,
+    editedAt: r.edited_at ?? null,
   };
 }
 
@@ -91,17 +93,25 @@ export async function getIdeas(boardId: string): Promise<Idea[]> {
   return data.map(toIdea);
 }
 
+/**
+ * One idea, with when it was last edited (task EDIT1). On a database without
+ * the column edited_at (the EDIT1 migration not applied yet), Postgres answers
+ * 42703 and the idea is read again without it, so the page works before and
+ * after the migration.
+ */
 export async function getIdea(boardId: string, id: number): Promise<Idea | null> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("ideas")
-    .select(IDEA_COLUMNS)
-    .eq("board_id", boardId)
-    .eq("id", id)
-    .returns<IdeaRow[]>()
-    .maybeSingle();
+  const read = (columns: string) =>
+    supabase.from("ideas").select(columns).eq("board_id", boardId).eq("id", id).returns<IdeaRow[]>().maybeSingle();
+  let { data, error } = await read(`${IDEA_COLUMNS}, edited_at`);
+  if (error && editedColumnMissing(error)) ({ data, error } = await read(IDEA_COLUMNS));
   if (error) throw new Error(`Could not read the idea: ${error.message}`);
   return data ? toIdea(data) : null;
+}
+
+/** True when the database has no column ideas.edited_at yet (before the EDIT1 migration). */
+export function editedColumnMissing(error: { code?: string | null; message?: string | null }): boolean {
+  return error.code === "42703" && (error.message ?? "").includes("edited_at");
 }
 
 export interface CommentView {

@@ -31,6 +31,8 @@ export interface Idea {
   createdAt: string;
   /** ISO timestamp, set while the idea is Shipped. */
   shippedAt: string | null;
+  /** ISO timestamp of the last edit of the title or details (task EDIT1); null or absent if never edited. */
+  editedAt?: string | null;
 }
 
 export interface ChangelogEntry {

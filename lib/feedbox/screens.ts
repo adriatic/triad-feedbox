@@ -107,3 +107,15 @@ export function ownerRefusalMessage(error: DbError, what: string): string {
   if (error.code === "23514" && error.message) return error.message;
   return refusalMessage(error, what);
 }
+
+/**
+ * Why a save did not work, in words (task EDIT1). The database function
+ * edit_idea writes its refusals for people: 42501 who may not edit, P0002 the
+ * idea is gone, 23514 a limit. PGRST202: the function does not exist yet (the
+ * EDIT1 migration not applied on this project).
+ */
+export function editRefusalMessage(error: DbError): string {
+  if (error.code === "PGRST202") return "Editing ideas is not available on this board yet.";
+  if ((error.code === "42501" || error.code === "P0002" || error.code === "23514") && error.message) return error.message;
+  return refusalMessage(error, "Saving your changes");
+}

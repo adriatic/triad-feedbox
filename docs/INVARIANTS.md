@@ -2,7 +2,7 @@
 
 These are the promises Feedbox makes to the people who use it. Each one is kept by the database or the app, and each is proved by a test that runs in CI on every push. A change that touches one of these rules keeps this file true and its tests passing ([CLAUDE.md](../CLAUDE.md)).
 
-Rules 1 to 9 were asked for in task OSF4. Rules 10 to 12 are further rules the code keeps and people rely on (proposed in task OSF4). How each part works is in [ARCHITECTURE.md](ARCHITECTURE.md).
+Rules 1 to 9 were asked for in task OSF4. Rules 10 to 12 are further rules the code keeps and people rely on (proposed in task OSF4). Rule 13 came with editing ideas (task EDIT1, decision EDIT1-D1). How each part works is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 The test suites:
 - **db:** pgTAP tests in [`supabase/tests/`](../supabase/tests/), plus [`scripts/test-races.sh`](../scripts/test-races.sh) and [`scripts/test-sql-checks.sh`](../scripts/test-sql-checks.sh).
@@ -93,13 +93,14 @@ When Feedbox cannot confirm that a message, an idea or a comment was sent, the t
 
 - **Kept by:**
   - [`app/contact/ContactForm.tsx`](../app/contact/ContactForm.tsx), [`app/ideas/new/PostIdeaForm.tsx`](../app/ideas/new/PostIdeaForm.tsx) and [`app/ideas/[id]/CommentForm.tsx`](../app/ideas/%5Bid%5D/CommentForm.tsx), with the 10-second limit of [`lib/feedbox/time-limit.ts`](../lib/feedbox/time-limit.ts);
-  - [`components/useAnswerTimeLimit.ts`](../components/useAnswerTimeLimit.ts) (the idea and comment forms' limit, since task OSF4c);
-  - each idea and comment form catches a failed request and keeps the text, instead of showing an error page (task OSF4c).
+  - [`components/useAnswerTimeLimit.ts`](../components/useAnswerTimeLimit.ts) (the idea and comment forms' limit, since task OSF4c, and the Edit idea form's, since task EDIT1);
+  - each idea and comment form catches a failed request and keeps the text, instead of showing an error page (task OSF4c); so does the Edit idea form, [`app/ideas/[id]/EditIdea.tsx`](../app/ideas/%5Bid%5D/EditIdea.tsx) (task EDIT1).
 - **Tests:** e2e:
   - [`messages.spec.ts`](../e2e/messages.spec.ts#L128) (a late answer: the text is kept); [line 81](../e2e/messages.spec.ts#L81) (a refused message is kept);
   - [`members-live.spec.ts`](../e2e/members-live.spec.ts#L597) ("lost messages");
   - [`posts.spec.ts`](../e2e/posts.spec.ts#L52) (an idea: a late answer, line 52; a broken connection, [line 83](../e2e/posts.spec.ts#L83)) and the same for a comment ([line 108](../e2e/posts.spec.ts#L108), [line 147](../e2e/posts.spec.ts#L147)), added in task OSF4c;
-  - [`screens.spec.ts`](../e2e/screens.spec.ts#L320) (a refused idea, and a refused comment).
+  - [`screens.spec.ts`](../e2e/screens.spec.ts#L320) (a refused idea, and a refused comment);
+  - [`edit.spec.ts`](../e2e/edit.spec.ts) (an edit: a late answer, and a refusal, keep the text; task EDIT1).
 
 ## 9. A message, an idea or a comment sent twice is stored once
 
@@ -140,3 +141,20 @@ An idea or comment an owner hides disappears for everyone else, its author inclu
 - **Tests:**
   - db: [`06_owner_functions.sql`](../supabase/tests/06_owner_functions.sql#L73) ("a hidden idea vanishes for visitors", "even for its author"); [`05_comments.sql`](../supabase/tests/05_comments.sql) ("a hidden comment is invisible to others, including its writer"); [`10_similar_ideas.sql`](../supabase/tests/10_similar_ideas.sql) ("hidden ideas are never suggested");
   - e2e: [`owner.spec.ts`](../e2e/owner.spec.ts#L115) ("members and visitors never see them").
+
+## 13. Only an owner, or the author of an Open idea, can change an idea's words
+
+An idea's title and details can be changed only by:
+- an owner of its board, at any time;
+- its author, while the idea is Open, not merged into another idea and not hidden.
+
+Nobody else can, and an edit changes nothing but the title, the details and the edit time: votes, comments, stage, merge and author stay as they are. Every edit is shown: the idea's page says **Edited** and the date. Comments and changelog entries cannot be edited in the app.
+
+- **Kept by:**
+  - the function `edit_idea` ([EDIT1 migration](../supabase/migrations/20261209180000_edit_idea.sql)), security definer, which checks the caller and the limits, and writes only `title`, `body` and `edited_at`;
+  - no update right on `ideas` for signed-in people or visitors (the v1 migration's grants, unchanged), so the function is the only way;
+  - the Edit idea button only for those allowed (`canEditIdea`, [`lib/feedbox/permissions.ts`](../lib/feedbox/permissions.ts)).
+- **Tests:**
+  - db: [`17_edit_idea.sql`](../supabase/tests/17_edit_idea.sql) (the owner on every stage, merged and hidden; the author on Open; the author refused on Planned, Building, Shipped, merged and hidden; another member, a visitor and an owner of another board refused; the limits; nothing else changes); [`01_structure.sql`](../supabase/tests/01_structure.sql) (who may call `edit_idea`); [`scripts/test-sql-checks.sh`](../scripts/test-sql-checks.sh) (sections G6 and N4);
+  - unit: [`lib/feedbox/permissions.test.ts`](../lib/feedbox/permissions.test.ts) (`canEditIdea`); [`tests/edit-actions.test.ts`](../tests/edit-actions.test.ts) (`editIdea`);
+  - e2e: [`edit.spec.ts`](../e2e/edit.spec.ts) (the owner and the author edit; another member and a visitor see no button, and the database refuses the member).
