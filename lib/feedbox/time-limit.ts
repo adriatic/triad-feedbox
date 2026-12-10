@@ -28,3 +28,6 @@ export const POST_NOT_SENT = {
   idea: "Your idea has not been posted yet. Check the connection and try again; your text is kept.",
   comment: "Your comment has not been posted yet. Check the connection and try again; your text is kept.",
 } as const;
+
+/** What the Edit idea form says when a save has no answer within the time limit, or its request failed (task EDIT1). */
+export const EDIT_NOT_SAVED = "Your changes have not been saved yet. Check the connection and try again; your text is kept.";

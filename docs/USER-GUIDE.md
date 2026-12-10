@@ -94,6 +94,19 @@ Afterwards you return to the page where you started. The top right says **Signed
 3. **Details** are optional, up to 4,000 characters.
 4. Click **Post idea**. Your new idea opens, already with your vote.
 
+### Edit your idea
+
+While your idea is **Open**, you can correct its title and details.
+1. On the idea's page, click **Edit idea**, under the idea.
+2. The title and details open in their boxes. Change them, within the same limits as posting: a title of 4 to 120 characters, details up to 4,000.
+3. Click **Save**, or **Cancel** to leave the idea as it was.
+
+After a save, the idea shows the new text, and the line under the title says **Edited** and the date (in your own time zone). So everyone who voted can see that the text changed after they voted. Votes and comments stay as they are.
+
+- Once an owner moves the idea on to Planned, Building or Shipped, or merges it into another idea, only an owner can edit it. The **Edit idea** button is gone for you then.
+- Nobody else can edit your idea, except the board's owners.
+- If Feedbox refuses a save, for example because the idea was moved on while you were typing, it says why in words and keeps your text in the boxes.
+
 ### Vote
 
 - Click the vote button (the arrow with the number) on the board or on an idea's page.
@@ -133,6 +146,7 @@ If Feedbox has no answer within 10 seconds, or the connection breaks, the page s
 - **An idea or a comment:** the form says "Your idea has not been posted yet. Check the connection and try again; your text is kept." (or "Your comment …"). Your text stays in the box and the button works again.
   - Pressing it again with the same text posts the idea or comment once, even if the first one did arrive. A repeated idea takes you to the idea that was stored.
 - **A vote:** the button goes back to what it showed before, and a line under it says "Your vote has not reached Feedbox yet. Check the connection and try again." If the answer arrives later after all, the button corrects itself.
+- **An edit of an idea:** the form says "Your changes have not been saved yet. Check the connection and try again; your text is kept." Saving the same text again changes nothing more.
 - **A message to the owners:** the form says "Your message has not been sent yet. Check the connection and try again; your text is kept." Sending again with the same text sends it once.
 - **A vote clicked while the page is still loading** counts. The page comes back to that idea.
 
@@ -161,7 +175,9 @@ An owner signs in like everyone else; the top right then says **Signed in as own
 
 ### Owner tools on an idea's page
 
-Every idea's page has an **Owner tools** box:
+Every idea's page has an **Owner tools** box, and above it the button **Edit idea**:
+
+- **Edit idea:** correct any idea's title and details, at any stage, also once it is merged or hidden (section 5, "Edit your idea", says how). The idea then shows **Edited** and the date to everyone.
 
 - **Change the stage:** choose Open, Planned, Building or Shipped in **Status**, forward or back, and click **Change status**. The box says, for example, "The status is now Planned."
   - An idea that is in a changelog entry stays Shipped: its status cannot be changed and it cannot be merged. The box says so.

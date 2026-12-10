@@ -83,6 +83,7 @@ select results_eq(
   $$ values
        ('anon', 'board_messages', false),            ('authenticated', 'board_messages', true),
        ('anon', 'board_owner_ids', true),            ('authenticated', 'board_owner_ids', true),
+       ('anon', 'edit_idea', false),                 ('authenticated', 'edit_idea', true),
        ('anon', 'has_display_name', true),           ('authenticated', 'has_display_name', true),
        ('anon', 'hide_comment', false),              ('authenticated', 'hide_comment', true),
        ('anon', 'hide_idea', false),                 ('authenticated', 'hide_idea', true),

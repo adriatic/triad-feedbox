@@ -120,6 +120,8 @@ reset_f6a() { reset --version "$F6A" "$@"; }
 CT1=20261119120000
 # The states before task OSF4c have the Feedbox v1, O2, F6a, CT1 and OSF3 migrations only.
 OSF3=20261206130000
+# The states before task EDIT1 have every migration up to OSF4c.
+OSF4C=20261208120000
 # act_as <person handle>: the rest of the query runs as that test person (auth.uid()).
 act_as() {
   printf '%s' "select set_config('request.jwt.claims', json_build_object('sub', (select id from auth.users where email = '$1@feedbox.test'))::text, true);"
@@ -147,6 +149,8 @@ APPLYK_PREVIEW=supabase/history/nik/apply/preview-message-key.sql
 APPLYK_PROD=supabase/history/nik/apply/prod-message-key.sql
 APPLYP_PREVIEW=supabase/history/nik/apply/preview-post-key.sql
 APPLYP_PROD=supabase/history/nik/apply/prod-post-key.sql
+APPLYE_PREVIEW=supabase/history/nik/apply/preview-edit-idea.sql
+APPLYE_PROD=supabase/history/nik/apply/prod-edit-idea.sql
 
 echo "== A. Local database with the Lumen seed (marker: local), Feedbox v1 migration only"
 reset_v1
@@ -376,6 +380,33 @@ expect_check prod-post-key PASS
 echo "   After OSF4c the older prod check no longer matches (the fingerprint now includes the post keys):"
 expect_check prod-message-key FAIL
 
+echo "== G6. feedbox-prod: the EDIT1 migration (an idea's title and details can be edited)"
+expect_check prod-edit-idea FAIL
+expect_refusal "EDIT1 preview script in prod" "$(cat $APPLYE_PREVIEW)" "only for feedbox-preview"
+expect_refusal "EDIT1 prod script, migration changed" "grant insert on public.ideas to anon; $(cat $APPLYE_PROD)" "does not match the reviewed Feedbox v1, O2, F6a, CT1, OSF3 and OSF4c migrations"
+expect_refusal "EDIT1 prod script, no marker" "drop table triad.project; $(cat $APPLYE_PROD)" "no project marker"
+expect_refusal "EDIT1 prod script pasted twice" "$(twice $APPLYE_PROD)" "pasted twice into one query. Nothing was changed: the whole query is undone"
+expect_check prod-post-key PASS
+expect_success "EDIT1 prod script" "$(cat $APPLYE_PROD)"
+expect_check prod-edit-idea PASS
+expect_check preview-edit-idea FAIL
+expect_check prod-edit-idea FAIL "update triad.project set name = 'feedbox-preview'"
+expect_check prod-edit-idea FAIL "alter table public.ideas alter column edited_at set not null"
+expect_check prod-edit-idea FAIL "alter function public.edit_idea(bigint, text, text) security invoker"
+expect_check prod-edit-idea FAIL "alter function public.edit_idea(bigint, text, text) reset search_path"
+expect_check prod-edit-idea FAIL "grant execute on function public.edit_idea(bigint, text, text) to anon"
+expect_check prod-edit-idea FAIL "grant execute on function public.edit_idea(bigint, text, text) to public"
+expect_check prod-edit-idea FAIL "revoke execute on function public.edit_idea(bigint, text, text) from authenticated"
+expect_check prod-edit-idea FAIL "grant update (title) on public.ideas to authenticated"
+expect_check prod-edit-idea FAIL "grant update on public.ideas to authenticated"
+expect_check prod-edit-idea FAIL "alter table public.ideas disable trigger ideas_before_update"
+expect_check prod-edit-idea FAIL "drop function public.edit_idea(bigint, text, text)"
+expect_check prod-edit-idea FAIL "grant insert on public.ideas to anon"
+expect_refusal "EDIT1 prod script again" "$(cat $APPLYE_PROD)" "already exists"
+expect_check prod-edit-idea PASS
+echo "   After EDIT1 the older prod check no longer matches (the fingerprint now includes edit_idea):"
+expect_check prod-post-key FAIL
+
 echo "== H. feedbox-preview (Lumen) before and after the O2 migration"
 reset_v1
 sql "update triad.project set name = 'feedbox-preview'" >/dev/null
@@ -591,6 +622,36 @@ if [[ "$N3_LEFT" == "0" ]]; then ok "the person's idea and comment, with their k
 expect_check preview-post-key PASS
 echo "   After OSF4c the older preview check no longer matches (the fingerprint now includes the post keys):"
 expect_check preview-message-key FAIL
+
+echo "== N4. feedbox-preview: the EDIT1 migration (an idea's title and details can be edited)"
+expect_check preview-edit-idea FAIL
+expect_refusal "EDIT1 prod script in preview" "$(cat $APPLYE_PROD)" "only for feedbox-prod"
+expect_refusal "EDIT1 preview script pasted twice" "$(twice $APPLYE_PREVIEW)" "pasted twice into one query. Nothing was changed: the whole query is undone"
+expect_success "EDIT1 preview script" "$(cat $APPLYE_PREVIEW)"
+expect_check preview-edit-idea PASS
+expect_check prod-edit-idea FAIL
+expect_refusal "EDIT1 preview script again" "$(cat $APPLYE_PREVIEW)" "already exists"
+echo "   Editing works on the pasted migration: the author while Open, another member never."
+expect_success "a member signs in and sets a name (test person)" "$(person n4-author); update public.profiles set display_name = 'Ida E.' where id = (select id from auth.users where email = 'n4-author@feedbox.test')"
+expect_success "another member signs in and sets a name (test person)" "$(person n4-other); update public.profiles set display_name = 'Oto E.' where id = (select id from auth.users where email = 'n4-other@feedbox.test')"
+expect_success "the member posts an idea" "$(act_as n4-author) set local role authenticated; insert into public.ideas (board_id, title) select id, 'N4 before the edit' from public.boards where slug = 'lumen'"
+expect_success "the author edits it while it is Open" "$(act_as n4-author) set local role authenticated; select public.edit_idea((select id from public.ideas where title = 'N4 before the edit'), 'N4 after the edit', 'Edited details.')"
+expect_refusal "another member edits it" "$(act_as n4-other) set local role authenticated; select public.edit_idea((select id from public.ideas where title = 'N4 after the edit'), 'N4 by another', '')" "Only the idea's author or an owner of this board can edit it."
+expect_refusal "a signed-in person changes the title directly" "$(act_as n4-author) set local role authenticated; update public.ideas set title = 'N4 directly' where title = 'N4 after the edit'" "permission denied"
+N4_STATE=$(sql "select title || '/' || (edited_at is not null) || '/' || vote_count from public.ideas where title like 'N4 %'")
+if [[ "$N4_STATE" == "N4 after the edit/true/1" ]]; then ok "the idea has the new title, an edit time and still its one vote"; else bad "the idea is: $N4_STATE (expected 'N4 after the edit/true/1')"; fi
+echo "   Removing a person still works after EDIT1 (the template accepts the new fingerprint):"
+N4=$(sql "select id from auth.users where email = 'n4-author@feedbox.test'")
+copy_for "$REMOVE" feedbox-preview "$N4" "$COPIES/remove-n4.sql"
+copy_for supabase/history/nik/checks/person-removal.sql feedbox-preview "$N4" "$REMOVAL_CHECK"
+expect_check "$REMOVAL_CHECK" FAIL
+expect_success "removal copy after EDIT1" "$(cat $COPIES/remove-n4.sql)"
+expect_check "$REMOVAL_CHECK" PASS
+N4_LEFT=$(sql "select count(*) from public.ideas where title like 'N4 %'")
+if [[ "$N4_LEFT" == "0" ]]; then ok "the person's edited idea is gone"; else bad "ideas left: $N4_LEFT (expected 0)"; fi
+expect_check preview-edit-idea PASS
+echo "   After EDIT1 the older preview check no longer matches (the fingerprint now includes edit_idea):"
+expect_check preview-post-key FAIL
 rm -rf "$COPIES"
 
 echo "== M. The local database as supabase db reset builds it up to the F6a migration (feedbox-preview before task CT1)"
@@ -617,13 +678,22 @@ expect_check preview-message-key-before FAIL
 expect_check preview-post-key FAIL
 expect_refusal "OSF3 preview script on the local database up to OSF3" "$(cat $APPLYK_PREVIEW)" "already exists"
 
-echo "== M4. The local database as supabase db reset builds it (all six migrations)"
-reset
+echo "== M4. The local database as supabase db reset builds it up to the OSF4c migration (feedbox-preview before task EDIT1)"
+reset --version "$OSF4C"
 sql "update triad.project set name = 'feedbox-preview'" >/dev/null
 echo "   The migration files give the same database as the pasted scripts:"
 expect_check preview-post-key PASS
 expect_check preview-message-key FAIL
-expect_refusal "OSF4c preview script on the full local database" "$(cat $APPLYP_PREVIEW)" "already exists"
+expect_check preview-edit-idea FAIL
+expect_refusal "OSF4c preview script on the local database up to OSF4c" "$(cat $APPLYP_PREVIEW)" "already exists"
+
+echo "== M5. The local database as supabase db reset builds it (all seven migrations)"
+reset
+sql "update triad.project set name = 'feedbox-preview'" >/dev/null
+echo "   The migration files give the same database as the pasted scripts:"
+expect_check preview-edit-idea PASS
+expect_check preview-post-key FAIL
+expect_refusal "EDIT1 preview script on the full local database" "$(cat $APPLYE_PREVIEW)" "already exists"
 
 echo "== S. A new installer's project (task OSF2): the general set-up scripts in supabase/setup"
 # A fresh project after step 2: every migration applied, no marker, no board, nobody signed in.

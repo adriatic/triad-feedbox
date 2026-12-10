@@ -160,10 +160,10 @@ mig_all as (
 -- shared:fingerprint:end
   fp as (select a.md5 from mig_all a)
   select fp.md5 into v_md5 from fp;
-  -- Task OSF4c: every migration (37daea37…), or every migration before OSF4c (a01d78c2…), so that an
-  -- installation that has not applied the OSF4c migration yet can still remove a person.
-  if v_md5 is distinct from '37daea372fd006a449cce6ce0507263d' and v_md5 is distinct from 'a01d78c29d5444433731cd96ae51e616' then
-    raise exception 'Refused: the database does not match the Feedbox migrations in supabase/migrations, all applied and unchanged, with or without the newest (OSF4c) (fingerprint %, expected 37daea372fd006a449cce6ce0507263d or a01d78c29d5444433731cd96ae51e616). Is a migration missing? Nothing was changed.', v_md5;
+  -- Task EDIT1: every migration (002f7c06…), or every migration before EDIT1 (37daea37…), so that an
+  -- installation that has not applied the EDIT1 migration yet can still remove a person.
+  if v_md5 is distinct from '002f7c06c86e81f1e646401d67a4d054' and v_md5 is distinct from '37daea372fd006a449cce6ce0507263d' then
+    raise exception 'Refused: the database does not match the Feedbox migrations in supabase/migrations, all applied and unchanged, with or without the newest (EDIT1) (fingerprint %, expected 002f7c06c86e81f1e646401d67a4d054 or 37daea372fd006a449cce6ce0507263d). Is a migration missing? Nothing was changed.', v_md5;
   end if;
 
   -- 4. The person must exist. A second copy in the same query finds the mark the first one left.

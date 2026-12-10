@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockedBecause, can, canSeeIdea, canVoteOn, viewerStateLabel, type Action } from "./permissions";
+import { blockedBecause, can, canEditIdea, canSeeIdea, canVoteOn, viewerStateLabel, type Action } from "./permissions";
 import { MEMBER, NEW_MEMBER, OWNER, VISITOR } from "./fixtures.test-helper";
 
 const OWNER_ACTIONS: Action[] = ["changeStatus", "merge", "hide", "writeChangelog"];
@@ -54,5 +54,30 @@ describe("Roles and access (F1 section 3)", () => {
     expect(viewerStateLabel(VISITOR, null)).toBe("Viewing as visitor");
     expect(viewerStateLabel(MEMBER, "Sam P.")).toBe("Signed in as Sam P.");
     expect(viewerStateLabel(OWNER, "Ana")).toBe("Signed in as owner");
+  });
+});
+
+describe("canEditIdea (task EDIT1, rule (i))", () => {
+  const own = (over: Partial<Parameters<typeof canEditIdea>[1]> = {}) => ({
+    authorId: MEMBER.userId as string,
+    status: "open" as const,
+    mergedIntoId: null,
+    hiddenAt: null,
+    ...over,
+  });
+  it("lets an owner edit any idea, at any stage, merged or hidden", () => {
+    for (const status of ["open", "planned", "building", "shipped"] as const) expect(canEditIdea(OWNER, own({ status }))).toBe(true);
+    expect(canEditIdea(OWNER, own({ mergedIntoId: 3 }))).toBe(true);
+    expect(canEditIdea(OWNER, own({ hiddenAt: "2026-12-09T18:00:00Z" }))).toBe(true);
+  });
+  it("lets the author edit their own idea only while it is Open, not merged and not hidden", () => {
+    expect(canEditIdea(MEMBER, own())).toBe(true);
+    for (const status of ["planned", "building", "shipped"] as const) expect(canEditIdea(MEMBER, own({ status }))).toBe(false);
+    expect(canEditIdea(MEMBER, own({ mergedIntoId: 3 }))).toBe(false);
+    expect(canEditIdea(MEMBER, own({ hiddenAt: "2026-12-09T18:00:00Z" }))).toBe(false);
+  });
+  it("never offers it to another member or a visitor", () => {
+    expect(canEditIdea(MEMBER, own({ authorId: "someone-else" }))).toBe(false);
+    expect(canEditIdea(VISITOR, own())).toBe(false);
   });
 });

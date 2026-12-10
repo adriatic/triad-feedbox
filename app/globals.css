@@ -1160,3 +1160,9 @@ textarea {
     padding: 0 16px 10px;
   }
 }
+
+/* Edit idea (task EDIT1): the button under the idea, and its form. */
+.edit-idea {
+  display: flex;
+  justify-content: flex-end;
+}
