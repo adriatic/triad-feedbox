@@ -45,6 +45,13 @@ describe("the repository files", () => {
     expect(read(f)).not.toMatch(/feedbox-(preview|prod)|Nikolaj|\bNik\b|congral|pactresearch|triad-feedbox-delta|nikolaj-iva|\/Users\//i);
   });
 
+  it("the README links Feedbox's own board, near the top (task RDM1)", () => {
+    const readme = read("README.md");
+    const link = "[https://feedbox.pactresearch.net](https://feedbox.pactresearch.net)";
+    expect(readme).toContain(`Feedbox is developed with Feedbox: its ideas and roadmap are on its own board, ${link}.`);
+    expect(readme.indexOf(link)).toBeLessThan(readme.indexOf("## Run it locally"));
+  });
+
   it("docs/USER-GUIDE.md exists, and the README links it (task OSF7b)", () => {
     expect(existsSync(join(root, "docs/USER-GUIDE.md"))).toBe(true);
     expect(read("README.md")).toContain("](docs/USER-GUIDE.md)");
