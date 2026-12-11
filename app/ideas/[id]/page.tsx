@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { boardHref, can, canEditIdea, canSeeIdea, canVoteOn, formatComments, formatVotes, mergeTargets, paragraphs } from "@/lib/feedbox";
+import { LinkedText } from "@/components/LinkedText";
 import { LocalDate } from "@/components/LocalDate";
 import { StatusChip } from "@/components/StatusChip";
 import { VoteButton } from "@/components/VoteButton";
@@ -111,7 +112,9 @@ export default async function IdeaPage({
           {body.length > 0 && (
             <div className="idea-body">
               {body.map((p, i) => (
-                <p key={i}>{p}</p>
+                <p key={i}>
+                  <LinkedText text={p} />
+                </p>
               ))}
             </div>
           )}
@@ -148,7 +151,9 @@ export default async function IdeaPage({
                   {isOwner && <CommentHideButton ideaId={idea.id} commentId={c.id} hidden={c.hidden} />}
                 </div>
                 {c.movedFrom && <p className="comment-moved">From the merged idea &ldquo;{c.movedFrom}&rdquo;</p>}
-                <p>{c.body}</p>
+                <p>
+                  <LinkedText text={c.body} />
+                </p>
               </li>
             ))}
           </ol>

@@ -13,6 +13,7 @@ import {
   tabFromParam,
   type Idea,
 } from "@/lib/feedbox";
+import { LinkedText } from "@/components/LinkedText";
 import { SearchBox } from "@/components/SearchBox";
 import { SortMenu } from "@/components/SortMenu";
 import { StatusChip } from "@/components/StatusChip";
@@ -101,7 +102,9 @@ export default async function BoardPage({
                   <StatusChip status={idea.status} />
                   {idea.hiddenAt && <span className="chip chip-hidden">Hidden</span>}
                 </div>
-                {idea.body && <p className="idea-desc">{idea.body.split("\n")[0]}</p>}
+                {idea.body && <p className="idea-desc">
+                    <LinkedText text={idea.body.split("\n")[0] ?? ""} />
+                  </p>}
                 <span className="idea-meta">{formatComments(idea.commentCount)}</span>
               </div>
             </li>

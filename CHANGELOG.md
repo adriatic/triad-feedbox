@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - **Editing an idea.** An idea's author can correct its title and details while it is Open; a board's owners can edit any idea, at any time. The same limits apply as when posting (title 4 to 120 characters, details up to 4,000). After an edit, the idea's page shows "Edited" and the date, so the people who voted can see that the text changed. Votes, comments and the idea's stage stay as they are. Comments and changelog entries are not editable. The database keeps these rules (the new function `edit_idea`), not only the app; a new migration adds it.
+- **Links in ideas and comments.** A web address that starts with `http://` or `https://`, in an idea's details or in a comment, is shown as a link that opens in a new tab. Other kinds of address, and any HTML in the text, stay plain text. Nothing stored changes.
 - **Documentation.** The README says that Feedbox is developed with Feedbox, and links the board where its own ideas and roadmap are.
 
 ## [1.0.0] - 2026-12-08
