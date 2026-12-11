@@ -2,7 +2,7 @@
 
 Feedbox is a free, open-source feedback and roadmap board. Each product gets a public board where people post ideas and upvote them, and the owner moves ideas through Open, Planned, Building and Shipped and publishes a changelog. Signed-in people can also write to the owner (see "Contact the owner" below).
 
-It is built with Next.js, Supabase and Vercel, and is the worked example for an article about the TRIAD protocol (Tracker-Recorded, Independently Approved Development), in which one person stays in control: two Claudes plan and build, and nothing passes between them, is merged or reaches a live database without that person's word.
+It is built with Next.js, Supabase and Vercel, and is the worked example for an article about the TRIAD protocol (Tracker-Recorded, Independently Approved Development), in which one person stays in control: two Claudes plan and build, and nothing passes between them, is merged or reaches a live database without that person's word. TRIAD itself, with its guides and templates, is at [https://github.com/adriatic/triad](https://github.com/adriatic/triad).
 
 Status: version 1. The board, idea pages, posting, voting, comments, sign-in by email link and the changelog are styled to the six designs in [`design/`](design/), and owners have their tools and the changelog editor (see "Owners" below).
 
