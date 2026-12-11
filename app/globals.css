@@ -748,6 +748,15 @@ textarea {
   margin: 4px 0 8px;
   color: var(--muted);
 }
+/* A web address in an idea's details or a comment (task LINK2): visible as a
+   link, and a long one wraps instead of widening the page. */
+.text-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
 .release-link {
   color: var(--accent);
   font-weight: 500;

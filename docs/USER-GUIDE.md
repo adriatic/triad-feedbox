@@ -32,6 +32,8 @@ Anyone can read the board without signing in. At the top right, the page says **
   - its votes;
   - its comments, oldest first. A comment written by an owner is marked **Owner**.
 
+  A web address that starts with `http://` or `https://`, in an idea's details or in a comment, is a link; it opens in a new tab.
+
   **All ideas** at the top leads back to the board.
 - **Dates** are shown in your own time zone.
 - **Light or dark** follows your computer's or phone's setting.
@@ -118,7 +120,7 @@ After a save, the idea shows the new text, and the line under the title says **E
 
 On an idea's page, type in **Add a comment** and click **Post comment**.
 - The comment appears with your name and the date.
-- Comments are plain text, up to 2,000 characters.
+- Comments are plain text, up to 2,000 characters. A web address that starts with `http://` or `https://` becomes a link.
 - A comment cannot be edited or deleted by its writer.
 
 A visitor sees **Sign in to comment** instead of the box.
