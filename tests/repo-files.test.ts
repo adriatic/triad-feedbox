@@ -52,6 +52,12 @@ describe("the repository files", () => {
     expect(readme.indexOf(link)).toBeLessThan(readme.indexOf("## Run it locally"));
   });
 
+  it("the README links the TRIAD repository next to its TRIAD sentence (task U7c-b)", () => {
+    const readme = read("README.md");
+    const link = "[https://github.com/adriatic/triad](https://github.com/adriatic/triad)";
+    expect(readme).toContain(`without that person's word. TRIAD itself, with its guides and templates, is at ${link}.`);
+  });
+
   it("docs/USER-GUIDE.md exists, and the README links it (task OSF7b)", () => {
     expect(existsSync(join(root, "docs/USER-GUIDE.md"))).toBe(true);
     expect(read("README.md")).toContain("](docs/USER-GUIDE.md)");
