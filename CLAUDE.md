@@ -1,5 +1,11 @@
 **Read [TRIAD.md](TRIAD.md) first; it holds the rules for every TRIAD project.** This file holds only what is specific to Feedbox.
 
+**Before anything else in every task: repair the reports cache**
+
+```bash
+cd ~/"CC reports and tasks" && git fetch -q origin && git show origin/main:repair-cache.sh | bash
+```
+
 # CLAUDE.md: working rules for Claude Code in this repository
 
 Only what the repository cannot show. What the code, `package.json`, `README.md`, `docs/ARCHITECTURE.md` or a script's header already says is not repeated here (task CM1).
